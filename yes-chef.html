@@ -158,6 +158,21 @@
   @keyframes pulse{0%,100%{opacity:.45}50%{opacity:1}}
   #veil .keys{margin-top:34px;font-size:11px;color:#5d5952;letter-spacing:.14em}
   #veil .keys span{margin:0 10px}
+  #loaderr{
+    position:fixed;left:50%;top:22px;transform:translateX(-50%);z-index:40;
+    max-width:min(760px,92vw);padding:12px 18px;border:1px solid #7d3a30;
+    background:rgba(40,14,10,.94);color:#f0c9bd;font-size:12.5px;line-height:1.6;
+    border-radius:3px;display:none;letter-spacing:.02em
+  }
+  #loaderr.on{display:block}
+  #loaderr b{color:#ffb9a3;letter-spacing:.16em;text-transform:uppercase;font-size:10px;
+    display:block;margin-bottom:5px}
+  #loading{
+    position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:12;
+    font-size:11px;letter-spacing:.26em;text-transform:uppercase;color:var(--accent);
+    opacity:0;transition:opacity .3s ease
+  }
+  #loading.on{opacity:.85}
 
   #quickbar{
     position:fixed;right:18px;bottom:16px;z-index:30;display:flex;gap:8px;
@@ -262,6 +277,8 @@
 </div>
 
 <div id="fade"></div>
+<div id="loaderr"></div>
+<div id="loading">loading the kitchen</div>
 
 <div id="card">
   <div class="big" id="cardTitle"></div>
@@ -4737,6 +4754,25 @@ function syncAnchors(){
    which corner of the format needs supporting.                             */
 const COCINA_META = {"interactive":[{"name":"door_0","kind":"door","hinge":[2.468,0.057,-1.47],"width":1.245,"axis":"x","open":1.6},{"name":"door_1","kind":"door","hinge":[-4.691,0.051,0.523],"width":0.948,"axis":"z","open":-1.6},{"name":"fridge_door","kind":"door","hinge":[2.606,0.447,1.623],"width":0.664,"axis":"x","open":-2.0},{"name":"oven_0","kind":"ovendoor","hinge":[-4.207,0.982,-1.61],"open":-1.4},{"name":"oven_1","kind":"ovendoor","hinge":[-1.509,0.22,-1.488],"open":-1.4},{"name":"tap_0","kind":"tap","spout":[-2.55,0.849,2.234]},{"name":"tap_1","kind":"tap","spout":[0.683,0.849,2.234]},{"name":"lights","kind":"lights","count":34},{"name":"hood_0","kind":"hood"},{"name":"crate_0","kind":"pickup","size":[0.354,0.234,0.667]},{"name":"crate_1","kind":"pickup","size":[0.693,0.234,0.407]},{"name":"crate_2","kind":"pickup","size":[0.633,0.234,0.748]},{"name":"crate_3","kind":"pickup","size":[0.666,0.153,0.353]},{"name":"crate_4","kind":"pickup","size":[0.666,0.154,0.353]},{"name":"crate_5","kind":"pickup","size":[0.666,0.154,0.353]},{"name":"crate_6","kind":"pickup","size":[0.354,0.154,0.666]},{"name":"crate_7","kind":"pickup","size":[0.354,0.153,0.666]},{"name":"crate_8","kind":"pickup","size":[0.406,0.154,0.69]},{"name":"crate_9","kind":"pickup","size":[0.667,0.154,0.353]},{"name":"crate_10","kind":"pickup","size":[0.667,0.154,0.353]},{"name":"tray_11","kind":"pickup","size":[0.497,0.055,0.325]},{"name":"tray_12","kind":"pickup","size":[0.497,0.056,0.325]},{"name":"tray_13","kind":"pickup","size":[0.497,0.055,0.325]},{"name":"tray_14","kind":"pickup","size":[0.497,0.055,0.325]},{"name":"tray_15","kind":"pickup","size":[0.497,0.055,0.325]},{"name":"tray_16","kind":"pickup","size":[0.497,0.055,0.325]},{"name":"tray_17","kind":"pickup","size":[0.497,0.055,0.325]},{"name":"tray_18","kind":"pickup","size":[0.497,0.055,0.325]},{"name":"tray_19","kind":"pickup","size":[0.497,0.055,0.325]},{"name":"tray_20","kind":"pickup","size":[0.497,0.056,0.325]},{"name":"tray_21","kind":"pickup","size":[0.587,0.056,0.544]},{"name":"tray_22","kind":"pickup","size":[0.325,0.055,0.497]},{"name":"tray_23","kind":"pickup","size":[0.325,0.056,0.497]},{"name":"tray_24","kind":"pickup","size":[0.325,0.055,0.497]},{"name":"tray_25","kind":"pickup","size":[0.497,0.055,0.325]},{"name":"tray_26","kind":"pickup","size":[0.497,0.056,0.325]},{"name":"tray_27","kind":"pickup","size":[0.497,0.055,0.325]},{"name":"tray_28","kind":"pickup","size":[0.497,0.055,0.325]},{"name":"tray_29","kind":"pickup","size":[0.497,0.055,0.325]},{"name":"tray_30","kind":"pickup","size":[0.497,0.056,0.325]},{"name":"tray_31","kind":"pickup","size":[0.365,0.056,0.522]},{"name":"tray_32","kind":"pickup","size":[0.325,0.056,0.497]},{"name":"tray_33","kind":"pickup","size":[0.325,0.055,0.497]},{"name":"tray_34","kind":"pickup","size":[0.325,0.055,0.497]},{"name":"tray_35","kind":"pickup","size":[0.325,0.055,0.497]},{"name":"tray_36","kind":"pickup","size":[0.325,0.056,0.497]}],"colliders":[[-4.494,-3.965,0.0,1.241,0.075,0.277],[-4.341,-4.06,0.0,1.166,-0.117,0.123],[-4.498,-3.934,0.0,1.187,-0.036,0.321],[-4.569,-2.343,0.0,0.949,1.551,2.291],[0.116,2.567,0.0,0.949,1.551,2.291],[-4.571,-2.713,0.0,0.852,-2.288,-1.549],[-2.336,0.115,0.0,0.852,1.551,2.29],[0.868,2.185,0.0,0.852,-2.274,-1.535],[-3.459,-2.793,0.0,1.782,-2.216,-1.863],[0.45,0.804,0.0,0.509,-0.304,0.363],[-0.003,0.69,0.0,0.813,-0.173,0.234],[1.244,1.877,0.0,0.509,-0.345,0.403],[0.983,1.389,0.0,0.728,-2.217,-1.527],[-0.988,-0.104,0.0,0.782,-2.209,-1.481],[-2.516,-1.008,0.0,0.852,-0.379,0.39],[-1.004,0.504,0.0,0.852,-0.38,0.389],[0.509,2.017,0.0,0.852,-0.379,0.39],[-4.565,-3.826,0.0,0.852,-1.518,0.358],[-4.22,-2.715,0.0,1.993,-2.3,-1.949],[-4.22,-2.715,0.0,1.993,1.971,2.323],[2.606,3.27,0.0,2.034,1.603,2.282],[-4.483,-3.932,0.0,1.365,-2.182,-1.61],[-1.918,-1.1,0.0,0.836,-2.212,-1.488],[0.163,0.788,0.0,0.874,-2.248,-1.464],[-2.665,-2.066,0.0,0.188,-2.245,-1.548]],"anchors":{"burners":[[0.337,0.867,-2.069],[0.618,0.867,-2.069],[0.337,0.867,-1.757],[0.618,0.867,-1.757]],"board":[-2.0,0.86,0.0],"plate":[1.7,0.86,0.0],"spawn":[[-1.4,0.87,0.0],[-1.03,0.87,0.0],[-0.66,0.87,0.0],[-0.29,0.87,0.0],[0.08,0.87,0.0],[0.45,0.87,0.0],[0.82,0.87,0.0],[1.19,0.87,0.0]]},"counters":[[-4.571,2.185,0.949,-2.288,2.291],[-2.516,2.017,0.852,-0.38,0.39]],"room":[9.48,3.47,4.65],"spawn_player":[3.3,-0.76]};
 const COCINA = { root:null, part:{}, on:false, lightsOn:true, hoodOn:false, doors:[] };
+// Served over http(s) the real kitchen is expected, so the old room is hidden
+// from the first frame rather than shown and then swapped out.
+const EXPECT_COCINA = (typeof location !== 'undefined') &&
+                      (location.protocol === 'http:' || location.protocol === 'https:');
+
+function cocinaFailed(stage, err){
+  const msg = (err && (err.message || err)) + '';
+  COCINA.error = stage + ': ' + msg;
+  if (typeof console !== 'undefined' && console.error) console.error('[cocina]', stage, err);
+  const el = document.getElementById('loaderr');
+  if (el){
+    el.innerHTML = '<b>The kitchen model failed to load &mdash; running the built-in room</b>' +
+                   stage + ': ' + msg;
+    el.classList.add('on');
+  }
+  const ld = document.getElementById('loading'); if (ld) ld.classList.remove('on');
+  BUILT.kitchen.forEach(o=> o.visible = true);      // put the old room back
+  KITSTATE.placed.forEach(m=> m.visible = true);
+}
 
 const GL_TYPE = {5120:Int8Array,5121:Uint8Array,5122:Int16Array,
                  5123:Uint16Array,5125:Uint32Array,5126:Float32Array};
@@ -4780,13 +4816,22 @@ function glbTexture(G, buf, binOff, texIndex, srgb){
 
 function loadCocina(){
   if (typeof fetch !== 'function') return;
+  if (!EXPECT_COCINA){ COCINA.error = 'opened from disk; serve over http to load it'; return; }
+
+  // hide the old room now — you should never see it flash up first
+  BUILT.kitchen.forEach(o=> o.visible = false);
+  KITSTATE.placed.forEach(m=> m.visible = false);
+  const ld = document.getElementById('loading'); if (ld) ld.classList.add('on');
+
   fetch('cocina.glb')
-    .then(r=>{ if (!r.ok) throw new Error('http ' + r.status); return r.arrayBuffer(); })
-    .then(buildCocina)
-    .catch(err=>{
-      // file:// or missing asset — stay on the built-in kitchen, say nothing
-      if (ui && ui.debug) COCINA.error = String(err.message || err);
-    });
+    .then(r=>{ if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
+    .catch(err=>{ cocinaFailed('fetch', err); throw err; })
+    .then(buf=>{
+      try { buildCocina(buf); }
+      catch (err){ cocinaFailed('build', err); return; }
+      const l = document.getElementById('loading'); if (l) l.classList.remove('on');
+    })
+    .catch(()=>{});
 }
 
 function buildCocina(buf){
