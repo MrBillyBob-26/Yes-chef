@@ -1,0 +1,4 @@
+.DS_Store
+.autosave.log
+node_modules/
+*.stl
