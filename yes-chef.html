@@ -1,0 +1,2742 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Yes, Chef</title>
+<style>
+  :root{
+    --ink:#e8e4dc;
+    --dim:#8a857c;
+    --accent:#d9c27a;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%;overflow:hidden;background:#000;color:var(--ink);
+    font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;
+    user-select:none;-webkit-user-select:none}
+  #app{position:fixed;inset:0}
+  canvas{display:block}
+
+  /* ---- HUD ---------------------------------------------------------- */
+  #hud{position:fixed;inset:0;pointer-events:none;user-select:none}
+
+  #crosshair{
+    position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;
+    border:1px solid rgba(232,228,220,.75);border-radius:50%;
+    transition:width .12s ease,height .12s ease,margin .12s ease,border-color .12s ease;
+  }
+  #crosshair.hot{width:12px;height:12px;margin:-6px 0 0 -6px;border-color:var(--accent)}
+
+  #topleft{
+    position:absolute;left:22px;top:18px;font-size:11px;letter-spacing:.18em;
+    text-transform:uppercase;color:var(--dim)
+  }
+  #topleft b{color:var(--ink);font-weight:500}
+
+  #prompt{
+    position:absolute;left:50%;top:calc(50% + 34px);transform:translateX(-50%);
+    font-size:13px;letter-spacing:.06em;color:var(--ink);opacity:0;white-space:nowrap;
+    transition:opacity .12s ease;text-shadow:0 1px 3px rgba(0,0,0,.9)
+  }
+  #prompt.on{opacity:.92}
+  kbd{
+    display:inline-block;border:1px solid rgba(232,228,220,.5);border-radius:3px;
+    padding:1px 5px;margin:0 5px 0 0;font-family:inherit;font-size:11px
+  }
+
+  /* what's in your hands */
+  #hands{
+    position:absolute;right:24px;bottom:26px;text-align:right;font-size:12px;
+    letter-spacing:.08em;color:var(--dim);opacity:0;transition:opacity .2s ease
+  }
+  #hands.on{opacity:1}
+  #hands b{display:block;color:var(--ink);font-size:14px;font-weight:400;letter-spacing:.04em}
+
+  /* subtitle bar — CHEF speaks here from milestone 6 onward */
+  #subs{
+    position:absolute;left:50%;bottom:64px;transform:translateX(-50%);
+    width:min(760px,80vw);text-align:center;font-size:17px;line-height:1.5;
+    text-shadow:0 2px 6px rgba(0,0,0,.95);opacity:0;transition:opacity .3s ease
+  }
+  #subs.on{opacity:1}
+  #subs .who{display:block;font-size:10px;letter-spacing:.3em;color:var(--accent);
+    margin-bottom:6px;text-transform:uppercase}
+
+  /* ---- the ticket ---------------------------------------------------- */
+  #ticket{
+    position:absolute;left:22px;top:52px;width:246px;padding:14px 16px 15px;
+    background:rgba(14,13,11,.82);border-left:2px solid var(--accent);
+    font-size:12px;line-height:1.6;opacity:0;transform:translateX(-8px);
+    transition:opacity .3s ease,transform .3s ease
+  }
+  #ticket.on{opacity:1;transform:none}
+  #ticket .h{font-size:9px;letter-spacing:.28em;text-transform:uppercase;
+    color:var(--dim);margin-bottom:8px;display:flex;justify-content:space-between}
+  #ticket .dish{font-size:15px;line-height:1.4;color:var(--ink);margin-bottom:9px}
+  #ticket .con{color:var(--accent);font-size:11px;letter-spacing:.06em;margin-bottom:9px}
+  #ticket ul{list-style:none;border-top:1px solid rgba(232,228,220,.13);padding-top:8px}
+  #ticket li{display:flex;justify-content:space-between;color:var(--dim);font-size:11px;
+    letter-spacing:.03em;padding:1px 0}
+  #ticket li.have{color:var(--ink)}
+  #ticket li.have::before{content:"✓ ";color:var(--accent)}
+  #ticket li.want::before{content:"· "}
+
+  /* ---- money ---------------------------------------------------------- */
+  #money{
+    position:absolute;right:24px;top:16px;text-align:right;font-size:11px;
+    letter-spacing:.18em;text-transform:uppercase;color:var(--dim);opacity:0;
+    transition:opacity .3s ease
+  }
+  #money.on{opacity:1}
+  #money b{display:block;font-size:22px;font-weight:300;letter-spacing:.02em;
+    color:var(--ink);font-variant-numeric:tabular-nums;margin-top:2px}
+  #money.over b{color:#c96a52}
+
+  /* ---- debrief card ---------------------------------------------------- */
+  #card{
+    position:fixed;inset:0;display:none;align-items:center;justify-content:center;
+    background:rgba(4,4,3,.86);z-index:8
+  }
+  #card.on{display:flex}
+  #card .inner{width:min(420px,86vw);border:1px solid rgba(232,228,220,.16);
+    padding:32px 34px;background:#0d0c0a}
+  #card h2{font-size:12px;letter-spacing:.3em;text-transform:uppercase;
+    color:var(--dim);font-weight:400;margin-bottom:20px}
+  #card .big{font-size:52px;font-weight:200;letter-spacing:.02em;margin-bottom:22px}
+  #card .row{display:flex;justify-content:space-between;font-size:12px;
+    letter-spacing:.08em;color:var(--dim);padding:6px 0;
+    border-top:1px solid rgba(232,228,220,.09)}
+  #card .row b{color:var(--ink);font-weight:400;font-variant-numeric:tabular-nums}
+  #card .note{margin-top:20px;font-size:12px;line-height:1.6;color:var(--dim)}
+  #card .yes{margin-top:26px;padding:9px 14px;border-left:2px solid var(--accent);
+    background:rgba(217,194,122,.06);font-size:14px;letter-spacing:.04em;color:var(--ink)}
+
+  /* ---- CHEF's prompt. The decay of this thing is the whole game. ------- */
+  #ask{
+    position:absolute;left:50%;bottom:112px;transform:translateX(-50%);
+    width:min(560px,84vw);opacity:0;pointer-events:none;transition:opacity .35s ease
+  }
+  #ask.on{opacity:1}
+  #ask .opt{
+    display:flex;align-items:center;gap:11px;padding:8px 14px;margin-top:6px;
+    background:rgba(12,11,9,.72);border-left:2px solid rgba(232,228,220,.22);
+    font-size:14px;letter-spacing:.03em;color:var(--ink);position:relative;overflow:hidden
+  }
+  #ask .opt .n{
+    font-size:10px;color:var(--dim);letter-spacing:.06em;min-width:18px;text-align:center;
+    border:1px solid rgba(232,228,220,.35);border-radius:3px;padding:2px 0
+  }
+  #ask .opt.yes{border-left-color:var(--accent)}
+  #ask .opt.off{color:#4f4b45;border-left-color:rgba(232,228,220,.07)}
+  #ask .opt.off .n{color:#3b3833}
+  #ask .opt .why{margin-left:auto;font-size:11px;color:#4a4740;letter-spacing:.06em}
+  #ask .opt .fill{
+    position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(217,194,122,.15);
+    pointer-events:none
+  }
+
+  /* ---- what to do next ------------------------------------------------ */
+  #obj{
+    position:absolute;left:50%;top:20px;transform:translateX(-50%);
+    display:flex;align-items:center;gap:12px;padding:9px 18px;
+    background:rgba(12,11,9,.78);border:1px solid rgba(217,194,122,.28);
+    font-size:14px;letter-spacing:.03em;color:var(--ink);
+    max-width:min(680px,88vw);opacity:0;transition:opacity .25s ease
+  }
+  #obj.on{opacity:1}
+  #obj .k{font-size:9px;letter-spacing:.26em;text-transform:uppercase;color:var(--accent)}
+  #obj em{font-style:normal;color:var(--accent)}
+
+  #ctrls{
+    position:absolute;left:22px;bottom:22px;font-size:11px;line-height:1.9;
+    letter-spacing:.1em;color:#5d5952
+  }
+  #ctrls b{color:#8a857c;font-weight:400}
+
+  #notice{
+    position:absolute;left:50%;top:74px;transform:translateX(-50%);
+    padding:10px 18px;background:rgba(30,22,14,.9);border:1px solid rgba(217,194,122,.4);
+    font-size:12.5px;line-height:1.65;letter-spacing:.04em;color:#cfc7b6;text-align:center;
+    opacity:0;transition:opacity .3s ease;max-width:min(520px,86vw)
+  }
+  #notice.on{opacity:1}
+  #notice b{color:var(--accent);font-weight:400}
+
+  #mute{
+    position:absolute;right:24px;bottom:96px;font-size:10px;letter-spacing:.2em;
+    text-transform:uppercase;color:#4f4b45
+  }
+
+  #debug{
+    position:absolute;right:18px;top:16px;font-size:11px;line-height:1.55;
+    color:var(--dim);text-align:right;font-variant-numeric:tabular-nums;display:none;
+    white-space:pre
+  }
+  #debug.on{display:block}
+
+  /* ---- start / pause overlay ---------------------------------------- */
+  #veil{
+    position:fixed;inset:0;background:radial-gradient(ellipse at 50% 45%,#14120f 0%,#000 78%);
+    display:flex;align-items:center;justify-content:center;flex-direction:column;
+    cursor:pointer;z-index:10;transition:opacity .45s ease
+  }
+  #veil.hidden{opacity:0;pointer-events:none}
+  #veil h1{
+    font-size:44px;font-weight:300;letter-spacing:.26em;text-transform:uppercase;
+    color:var(--ink);margin-bottom:6px
+  }
+  #veil .rule{width:120px;height:1px;background:rgba(217,194,122,.55);margin:18px 0 22px}
+  #veil p{font-size:13px;color:var(--dim);letter-spacing:.1em;margin:4px 0}
+  #veil .go{margin-top:26px;font-size:12px;letter-spacing:.3em;color:var(--accent);
+    text-transform:uppercase;animation:pulse 2.6s ease-in-out infinite}
+  @keyframes pulse{0%,100%{opacity:.45}50%{opacity:1}}
+  #veil .keys{margin-top:34px;font-size:11px;color:#5d5952;letter-spacing:.14em;
+    max-width:560px;text-align:center;line-height:2}
+  #veil .keys span{margin:0 10px;white-space:nowrap}
+  #veil .how{margin-top:24px;text-align:left;max-width:460px}
+  #veil .how .step{font-size:13px;line-height:1.55;color:#a9a49a;margin:9px 0;
+    display:flex;gap:12px;letter-spacing:.02em}
+  #veil .how .step b{color:var(--accent);font-weight:400;min-width:14px}
+  #veil em{font-style:normal;color:var(--ink);
+    border:1px solid rgba(232,228,220,.35);border-radius:3px;padding:0 5px;font-size:11px}
+  #veil .tip{margin-top:18px;font-size:12px;color:#6b665e;letter-spacing:.04em;
+    max-width:460px;line-height:1.6}
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="hud">
+  <div id="crosshair"></div>
+  <div id="topleft">Service <b id="cycleLabel">1</b> &nbsp;/&nbsp; <span id="stateLabel">mise en place</span></div>
+  <div id="prompt"></div>
+  <div id="hands"><span>carrying</span><b id="handsName"></b></div>
+  <div id="subs"><span class="who">Chef</span><span id="subsText"></span></div>
+  <div id="ask"></div>
+  <div id="obj"><span class="k">Now</span><span id="objText"></span></div>
+  <div id="ctrls">
+    <b>WASD</b> move &nbsp; <b>E</b> take / put down &nbsp; <b>LMB</b> use &nbsp; <b>1 2 3</b> answer Chef<br>
+    <b>H</b> hide hints &nbsp; <b>M</b> mute voice &nbsp; <b>ESC</b> free the mouse
+  </div>
+  <div id="notice"></div>
+  <div id="mute">M · voice on</div>
+  <div id="debug"></div>
+
+  <div id="ticket">
+    <div class="h"><span>Ticket</span><span id="tkNo">#001</span></div>
+    <div class="dish" id="tkDish"></div>
+    <div class="con" id="tkCon"></div>
+    <ul id="tkList"></ul>
+  </div>
+
+  <div id="money"><span id="mnLabel">Budget</span><b id="mnVal">$0.00</b></div>
+</div>
+
+<div id="card"><div class="inner">
+  <h2 id="cdTitle">Service complete</h2>
+  <div class="big" id="cdScore">0</div>
+  <div class="row"><span>Accuracy</span><b id="cdAcc">0</b></div>
+  <div class="row"><span>Timing</span><b id="cdTim">0</b></div>
+  <div class="row"><span>Presentation</span><b id="cdPre">0</b></div>
+  <div class="row"><span>Spent</span><b id="cdSpent">$0.00</b></div>
+  <div class="note" id="cdNote"></div>
+  <div class="yes" id="cdYes">Yes, Chef</div>
+</div></div>
+
+<div id="veil">
+  <h1>Yes, Chef</h1>
+  <div class="rule"></div>
+  <p>Eight services</p>
+  <div class="how">
+    <div class="step"><b>1</b> An order comes in. Chef reads it out &mdash; answer with <em>1</em>.</div>
+    <div class="step"><b>2</b> Walk the market. <em>E</em> picks things up, <em>E</em> puts them on the till.</div>
+    <div class="step"><b>3</b> Back in the kitchen: chop on the board, cook in a pan, watch the heat.</div>
+    <div class="step"><b>4</b> Carry it to the plate at the pass, then <em>LMB</em> to send it.</div>
+  </div>
+  <p class="tip">A gold arrow shows you the next thing. A line at the top says what to do.</p>
+  <div class="go">Click to enter the kitchen</div>
+  <div class="keys">
+    <span>WASD move</span><span>MOUSE look</span><span>SHIFT slow</span>
+    <span>E take / put down</span><span>LMB use</span><br>
+    <span>1 2 3 answer Chef</span><span>H hide hints</span><span>M mute voice</span>
+    <span>ESC free mouse</span><span>F3 debug</span>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* ======================================================================
+   YES, CHEF
+   Single-file prototype.
+
+   Section map:
+     0. CONFIG      tunables in one place
+     1. UTIL        maths, canvas textures, shared geo/mat caches
+     2. WORLD       greybox build + collider registry
+     3. PANTRY      ingredient definitions (also feeds orders + market)
+     4. ITEMS       carryable objects + the cooking state machine
+     5. STATIONS    board, burners, pans, pot, plate — slots and heat
+     6. FX          pooled particle burst
+     7. INTERACT    centre-screen raycast, hover highlight, carry/place
+     8. PLAYER      pointer lock, movement, collision resolve
+     9. HUD         crosshair / prompt / subtitle plumbing
+    10. LOOP        update + render
+   ====================================================================== */
+
+/* ---------------------------------------------------------------- 0. CONFIG */
+const CFG = {
+  eyeHeight:      1.66,
+  walkSpeed:      3.05,
+  slowSpeed:      1.45,
+  accel:          14.0,
+  friction:       11.0,
+  playerRadius:   0.34,
+  lookSens:       0.0022,
+  dragBoost:      1.7,      // drag-to-look needs more travel per pixel
+  pitchLimit:     Math.PI/2 - 0.06,
+  bobAmp:         0.028,
+  bobRate:        9.2,
+  fov:            72,
+  near:           0.05,
+  far:            60,
+  shadows:        true,
+  reach:          2.6,      // interaction raycast distance, metres
+  chopsNeeded:    5,        // clicks to dice an ingredient
+};
+
+const ROOM = { w: 13.0, d: 10.0, h: 3.1 };   // kitchen interior, centred on origin
+
+/* ------------------------------------------------------------------ 1. UTIL */
+const clamp = (v,a,b)=> v<a?a:(v>b?b:v);
+const lerp  = (a,b,t)=> a+(b-a)*t;
+const rand  = (a,b)=> a+Math.random()*(b-a);
+const pick  = (arr)=> arr[(Math.random()*arr.length)|0];
+
+// Shared primitives. Everything scales these so geometry count stays flat.
+const GEO = {
+  box:  new THREE.BoxGeometry(1,1,1),
+  cyl:  new THREE.CylinderGeometry(0.5,0.5,1,16),
+  cyl8: new THREE.CylinderGeometry(0.5,0.5,1,8),
+  plane:new THREE.PlaneGeometry(1,1),
+};
+
+/** Procedural canvas textures — no external assets, ever. */
+function makeTexture(w, h, draw, repeatX, repeatY){
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(repeatX||1, repeatY||1);
+  t.anisotropy = 4;
+  return t;
+}
+
+const TEX = {};
+function buildTextures(){
+  TEX.floor = makeTexture(256,256,(g)=>{
+    g.fillStyle='#2a2723'; g.fillRect(0,0,256,256);
+    const n=4, s=256/n;
+    for(let y=0;y<n;y++) for(let x=0;x<n;x++){
+      const v = 58 + Math.random()*14;
+      g.fillStyle = `rgb(${v|0},${(v-3)|0},${(v-8)|0})`;
+      g.fillRect(x*s+2, y*s+2, s-4, s-4);
+    }
+    for(let i=0;i<1400;i++){
+      g.fillStyle = Math.random()<.5?'rgba(255,255,255,.035)':'rgba(0,0,0,.06)';
+      g.fillRect(Math.random()*256, Math.random()*256, 2, 2);
+    }
+  }, ROOM.w/1.2, ROOM.d/1.2);
+
+  TEX.wall = makeTexture(256,256,(g)=>{
+    g.fillStyle='#3c3a35'; g.fillRect(0,0,256,256);
+    const rows=8, cols=4, rh=256/rows, cw=256/cols;
+    for(let y=0;y<rows;y++){
+      const off = (y%2)? cw/2 : 0;
+      for(let x=-1;x<cols+1;x++){
+        const v = 138 + Math.random()*12;
+        g.fillStyle=`rgb(${v|0},${(v-2)|0},${(v-9)|0})`;
+        g.fillRect(x*cw+off+2, y*rh+2, cw-4, rh-4);
+      }
+    }
+  }, 6, 1.6);
+
+  TEX.steel = makeTexture(128,128,(g)=>{
+    g.fillStyle='#8e9195'; g.fillRect(0,0,128,128);
+    for(let i=0;i<520;i++){
+      const v = 130 + Math.random()*46;
+      g.strokeStyle=`rgba(${v|0},${v|0},${(v+4)|0},.5)`;
+      g.beginPath();
+      const x=Math.random()*128;
+      g.moveTo(x,0); g.lineTo(x+rand(-2,2),128); g.stroke();
+    }
+  }, 2, 1);
+}
+
+const MAT = {};
+function buildMaterials(){
+  const L = (o)=> new THREE.MeshLambertMaterial(o);
+  MAT.floor   = L({ map:TEX.floor });
+  MAT.wall    = L({ map:TEX.wall });
+  MAT.ceiling = L({ color:0x35322d });
+  MAT.steel   = L({ map:TEX.steel, color:0xb9bcc0 });
+  MAT.steelDk = L({ color:0x5c5f63 });
+  MAT.wood    = L({ color:0x7a5c3c });
+  MAT.board   = L({ color:0xa98a5f });
+  MAT.dark    = L({ color:0x2b2926 });
+  MAT.rubber  = L({ color:0x1d1c1a });
+  MAT.enamel  = L({ color:0xd8d4c8 });
+  MAT.grate   = L({ color:0x33312e });
+  MAT.panel   = new THREE.MeshBasicMaterial({ color:0xfff4dd });
+  MAT.burner  = L({ color:0x35322e });
+  MAT.pan     = L({ color:0x2e2c2a });
+  MAT.pot     = L({ color:0x8c9096 });
+  MAT.plate   = L({ color:0xe9e6de });
+}
+
+/* ----------------------------------------------------------------- 2. WORLD */
+let scene, camera, renderer, clock;
+const colliders = [];      // { minX,maxX,minY,maxY,minZ,maxZ, tag }
+
+function box(x, yBottom, z, w, h, d, mat, opts={}){
+  const m = new THREE.Mesh(GEO.box, mat);
+  m.scale.set(w,h,d);
+  m.position.set(x, yBottom + h/2, z);
+  if (opts.rotY) m.rotation.y = opts.rotY;
+  if (CFG.shadows && opts.shadow !== false){
+    m.castShadow = !!opts.cast;
+    m.receiveShadow = opts.receive !== false;
+  }
+  scene.add(m);
+  if (opts.solid !== false) addCollider(m, w, h, d, opts.tag);
+  return m;
+}
+
+function cyl(x, yBottom, z, r, h, mat, opts={}){
+  const m = new THREE.Mesh(opts.lo?GEO.cyl8:GEO.cyl, mat);
+  m.scale.set(r*2, h, r*2);
+  m.position.set(x, yBottom + h/2, z);
+  if (CFG.shadows){ m.castShadow = !!opts.cast; m.receiveShadow = opts.receive !== false; }
+  scene.add(m);
+  return m;
+}
+
+function addCollider(mesh, w, h, d, tag){
+  const p = mesh.position;
+  colliders.push({
+    minX:p.x-w/2, maxX:p.x+w/2,
+    minY:p.y-h/2, maxY:p.y+h/2,
+    minZ:p.z-d/2, maxZ:p.z+d/2,
+    tag: tag||'prop'
+  });
+}
+
+const CH = 0.90;   // counter height, referenced all over
+const CD = 0.72;   // counter depth
+
+function buildRoom(){
+  const HW = ROOM.w/2, HD = ROOM.d/2, T = 0.3;
+
+  const floor = new THREE.Mesh(GEO.plane, MAT.floor);
+  floor.scale.set(ROOM.w, ROOM.d, 1);
+  floor.rotation.x = -Math.PI/2;
+  floor.receiveShadow = CFG.shadows;
+  scene.add(floor);
+
+  const ceil = new THREE.Mesh(GEO.plane, MAT.ceiling);
+  ceil.scale.set(ROOM.w, ROOM.d, 1);
+  ceil.rotation.x = Math.PI/2;
+  ceil.position.y = ROOM.h;
+  scene.add(ceil);
+
+  box(0,        0, -HD-T/2, ROOM.w+T*2, ROOM.h, T, MAT.wall, {tag:'wall'});
+  box(0,        0,  HD+T/2, ROOM.w+T*2, ROOM.h, T, MAT.wall, {tag:'wall'});
+  box(-HW-T/2,  0, 0,       T, ROOM.h, ROOM.d,     MAT.wall, {tag:'wall'});
+  box( HW+T/2,  0, 0,       T, ROOM.h, ROOM.d,     MAT.wall, {tag:'wall'});
+}
+
+const RANGE = { x:-4.4, z:1.2 };   // referenced by station build
+
+function buildKitchen(){
+  const HW = ROOM.w/2, HD = ROOM.d/2;
+
+  /* --- north run: prep counters + sink ------------------------------ */
+  const nz = -HD + CD/2;
+  box(-3.4, 0, nz, 5.6, CH, CD, MAT.steel, {tag:'counter', cast:true});
+  box( 2.6, 0, nz, 4.6, CH, CD, MAT.steel, {tag:'counter', cast:true});
+  box(0, CH, -HD+0.06, ROOM.w-0.4, 0.12, 0.1, MAT.steelDk, {solid:false});
+  box(-1.2, CH-0.02, nz, 0.9, 0.06, 0.56, MAT.steelDk, {solid:false});
+  cyl(-1.2, CH, -HD+0.22, 0.03, 0.42, MAT.steelDk);
+  box(-1.2, CH+0.40, -HD+0.34, 0.05, 0.05, 0.3, MAT.steelDk, {solid:false});
+  box(-3.4, 0.14, nz+0.02, 5.4, 0.05, CD-0.12, MAT.steelDk, {solid:false});
+  box( 2.6, 0.14, nz+0.02, 4.4, 0.05, CD-0.12, MAT.steelDk, {solid:false});
+
+  /* --- the range ----------------------------------------------------- */
+  box(RANGE.x, 0, RANGE.z, 1.9, CH, 0.9, MAT.steelDk, {tag:'range', cast:true});
+  box(RANGE.x, CH, RANGE.z, 1.9, 0.04, 0.9, MAT.dark, {solid:false});
+  box(RANGE.x, 1.95, RANGE.z, 2.2, 0.55, 1.2, MAT.steel, {solid:false, cast:true});
+  box(RANGE.x, 1.86, RANGE.z, 2.0, 0.09, 1.0, MAT.grate,  {solid:false});
+
+  /* --- island / pass ------------------------------------------------ */
+  box(0.6, 0, 1.5, 3.2, CH, 1.1, MAT.steel, {tag:'island', cast:true});
+  box(0.6, CH, 1.5, 3.3, 0.05, 1.2, MAT.steelDk, {solid:false});
+
+  /* --- walk-in / fridge, east wall ---------------------------------- */
+  box(HW-0.5, 0, -1.6, 0.9, 2.0, 1.6, MAT.steel, {tag:'fridge', cast:true});
+  box(HW-0.96, 0.3, -1.6, 0.03, 1.4, 1.3, MAT.steelDk, {solid:false});
+  cyl(HW-1.0, 0.85, -2.1, 0.025, 0.5, MAT.steelDk);
+
+  /* --- shelving, south-east ----------------------------------------- */
+  for(let i=0;i<4;i++){
+    box(4.4, 0.42+i*0.5, HD-0.35, 3.4, 0.05, 0.5, MAT.steelDk, {solid:false, cast:true});
+  }
+  box(2.75, 0, HD-0.35, 0.06, 2.1, 0.5, MAT.steelDk, {solid:false});
+  box(6.05, 0, HD-0.35, 0.06, 2.1, 0.5, MAT.steelDk, {solid:false});
+  for(let i=0;i<9;i++){
+    const s = rand(0.16,0.26);
+    box(rand(3.0,5.9), 0.47+Math.floor(i/3)*0.5, HD-0.35+rand(-0.1,0.1),
+        s, s*rand(0.8,1.6), s, i%3?MAT.wood:MAT.enamel, {solid:false, cast:true});
+  }
+
+  /* --- the pass window (service hatch), south wall ------------------- */
+  box(-2.6, 1.55, HD-0.25, 2.4, 0.06, 0.5, MAT.steelDk, {solid:false});
+  cyl(-3.3, 1.44, HD-0.28, 0.05, 0.1, MAT.steelDk);
+  cyl(-1.9, 1.44, HD-0.28, 0.05, 0.1, MAT.steelDk);
+
+  /* --- the door, west wall. It matters in cycle 8. ------------------- */
+  kitchenDoor = box(-HW+0.09, 0, 3.0, 0.1, 2.1, 0.95, MAT.wood.clone(), {solid:false, tag:'door'});
+  makeInteractive(kitchenDoor, 'door');
+  cyl(-HW+0.20, 1.02, 3.38, 0.035, 0.16, MAT.steelDk);
+
+  /* --- bin, floor mat ------------------------------------------------ */
+  cyl(-1.6, 0, 3.6, 0.3, 0.75, MAT.rubber, {cast:true});
+  const m = new THREE.Mesh(GEO.plane, MAT.rubber);
+  m.scale.set(2.4,1.4,1); m.rotation.x=-Math.PI/2; m.position.set(RANGE.x+0.1,0.008,RANGE.z+1.0);
+  scene.add(m);
+}
+
+function buildLights(){
+  hemiLight = new THREE.HemisphereLight(0xbfc6cf, 0x2a2622, 0.52);
+  scene.add(hemiLight);
+
+  const strips = [[-3.6,-2.4],[3.2,-2.4],[-3.6,2.6],[3.2,2.6]];
+  strips.forEach(([x,z])=>{
+    const panel = new THREE.Mesh(GEO.box, MAT.panel);
+    panel.scale.set(2.6, 0.06, 0.3);
+    panel.position.set(x, ROOM.h-0.09, z);
+    scene.add(panel);
+    const pl = new THREE.PointLight(0xfff1d8, 0.55, 11, 2);
+    pl.position.set(x, ROOM.h-0.35, z);
+    scene.add(pl);
+    kitchenLights.push(pl);
+  });
+
+  if (CFG.shadows){
+    const key = new THREE.SpotLight(0xfff3e0, 0.85, 22, Math.PI/3.1, 0.55, 1.4);
+    key.position.set(-1.0, ROOM.h-0.2, -0.4);
+    key.target.position.set(-0.4, 0, 0.8);
+    key.castShadow = true;
+    key.shadow.mapSize.set(1024,1024);
+    key.shadow.camera.near = 0.5;
+    key.shadow.camera.far  = 16;
+    key.shadow.bias = -0.0015;
+    scene.add(key); scene.add(key.target);
+  }
+}
+
+/* ---------------------------------------------------------------- 3. PANTRY
+   One source of truth. Orders (m4) and the market (m5) read the same table.
+   size is [w,h,d] of the whole raw item; dice makes 6 cubes from it.
+   prep:  'chop' needs the board, 'none' goes straight in the pan.
+   cookAt: seconds of accumulated heat*dt to reach 'done'.
+   ---------------------------------------------------------------------- */
+const ING = {
+  chicken: {name:'Chicken breast', kind:'protein', color:0xe9cdb0, price:9.75,  size:[.17,.055,.11], prep:'chop', cookAt:7.0},
+  salmon:  {name:'Salmon fillet',  kind:'protein', color:0xdd8759, price:14.50, size:[.18,.05,.10],  prep:'none', cookAt:5.5},
+  beef:    {name:'Beef striploin', kind:'protein', color:0xa8443f, price:18.25, size:[.15,.06,.12],  prep:'none', cookAt:6.0},
+  duck:    {name:'Duck breast',    kind:'protein', color:0x8e4a3c, price:16.00, size:[.16,.055,.10], prep:'none', cookAt:8.0},
+  tofu:    {name:'Firm tofu',      kind:'protein', color:0xe8dfbc, price:4.25,  size:[.12,.08,.10],  prep:'chop', cookAt:5.0},
+
+  potato:  {name:'Yukon potato',   kind:'starch',  color:0xcfae74, price:2.10,  size:[.10,.09,.10],  prep:'chop', cookAt:9.0},
+  rice:    {name:'Arborio rice',   kind:'starch',  color:0xf0ead6, price:3.80,  size:[.12,.09,.09],  prep:'none', cookAt:8.0},
+  gnocchi: {name:'Gnocchi',        kind:'starch',  color:0xe4d5ae, price:6.40,  size:[.12,.06,.10],  prep:'none', cookAt:4.5},
+  polenta: {name:'Polenta',        kind:'starch',  color:0xe8c25f, price:4.60,  size:[.11,.08,.10],  prep:'none', cookAt:7.0},
+
+  onion:   {name:'Onion',          kind:'aroma',   color:0xd9c8a6, price:1.15,  size:[.10,.10,.10],  prep:'chop', cookAt:4.0},
+  carrot:  {name:'Carrot',         kind:'aroma',   color:0xd9762e, price:0.95,  size:[.16,.04,.04],  prep:'chop', cookAt:5.0},
+  mushroom:{name:'Cremini',        kind:'aroma',   color:0x8d7057, price:3.40,  size:[.09,.07,.09],  prep:'chop', cookAt:3.5},
+  leek:    {name:'Leek',           kind:'aroma',   color:0xbcc98d, price:2.25,  size:[.20,.05,.05],  prep:'chop', cookAt:4.0},
+  spinach: {name:'Spinach',        kind:'aroma',   color:0x3f6b34, price:2.95,  size:[.13,.05,.10],  prep:'none', cookAt:2.0},
+
+  butter:  {name:'Butter',         kind:'sauce',   color:0xf2e2a8, price:5.50,  size:[.10,.05,.06],  prep:'none', cookAt:2.5},
+  cream:   {name:'Cream',          kind:'sauce',   color:0xf5f0e2, price:4.10,  size:[.07,.14,.07],  prep:'none', cookAt:3.0},
+  wine:    {name:'White wine',     kind:'sauce',   color:0xd8d09a, price:11.00, size:[.07,.20,.07],  prep:'none', cookAt:3.0},
+  lemon:   {name:'Lemon',          kind:'sauce',   color:0xe6d24a, price:0.85,  size:[.08,.08,.08],  prep:'chop', cookAt:2.0},
+  stock:   {name:'Veal stock',     kind:'sauce',   color:0x7a5330, price:6.75,  size:[.08,.13,.08],  prep:'none', cookAt:4.0},
+  tomato:  {name:'Tomato',         kind:'sauce',   color:0xb5352c, price:1.60,  size:[.09,.08,.09],  prep:'chop', cookAt:4.0},
+
+  // Not an ingredient so much as something to do with your hands.
+  herb:    {name:'Chervil',        kind:'garnish', color:0x74a84e, price:0.00,  size:[.05,.028,.05], prep:'none', cookAt:99},
+};
+
+/* ----------------------------------------------------------------- 4. ITEMS
+   Every carryable thing is a Group with scale 1 so it can be re-parented to
+   a slot, a pan, or the camera without inheriting a non-uniform scale.
+
+   State machine:  raw --chop--> prepped --heat--> cooking --> done --> burnt
+   'cook' is an accumulator in heat-seconds; heat is 0..3 from the burner.
+   ---------------------------------------------------------------------- */
+const items = [];          // every item currently in the world
+
+const COOKED  = new THREE.Color(0x8a5a2e);
+const CHARRED = new THREE.Color(0x191410);
+
+// Cooking speed per burner setting. Deliberately non-linear: high heat is
+// fast enough to punish walking away, low heat is slow enough to be a choice.
+const HEAT_RATE = [0, 0.5, 1.0, 1.7];
+const HEAT_NAME = ['off','low','medium','high'];
+
+function makeItem(ingId){
+  const def = ING[ingId];
+  const g = new THREE.Group();
+  const [w,h,d] = def.size;
+
+  const mat = new THREE.MeshLambertMaterial({ color:def.color });
+
+  // whole form
+  const whole = new THREE.Mesh(GEO.box, mat);
+  whole.scale.set(w,h,d);
+  whole.position.y = h/2;
+  whole.castShadow = CFG.shadows;
+  g.add(whole);
+
+  // diced form: six cubes in a loose pile, hidden until chopped
+  const diced = new THREE.Group();
+  const c = Math.min(w,d) * 0.42;
+  for(let i=0;i<6;i++){
+    const q = new THREE.Mesh(GEO.box, mat);
+    q.scale.set(c, c*0.8, c);
+    q.position.set(rand(-w*.45,w*.45), c*0.4 + (i>3?c*0.7:0), rand(-d*.45,d*.45));
+    q.rotation.y = rand(0,Math.PI);
+    q.castShadow = CFG.shadows;
+    diced.add(q);
+  }
+  diced.visible = false;
+  g.add(diced);
+
+  g.userData.item = {
+    id: ingId, def, mat, whole, diced,
+    baseColor: new THREE.Color(def.color),
+    state: 'raw',       // raw | prepped | cooking | done | burnt
+    chop: 0,
+    cook: 0,
+    maxHeat: 0,         // what the method check reads at service
+    paid: true,
+    slot: null,
+    kind: 'ingredient',
+    label(){
+      const s = this.state==='raw' && this.def.prep==='chop' ? 'whole'
+              : this.state==='raw' ? 'raw' : this.state;
+      return this.def.name + ' · ' + s;
+    }
+  };
+  g.userData.root = g;
+  registerRayTarget(g);
+  items.push(g);
+  scene.add(g);
+  return g;
+}
+
+/** Chop one click's worth. Returns true when it completes the dice. */
+function chopItem(g){
+  const it = g.userData.item;
+  if (it.state !== 'raw' || it.def.prep !== 'chop') return false;
+  it.chop++;
+  sfxChop();
+  burst(g.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0,0.04,0)),
+        it.def.color, 9, 1.6);
+  if (it.chop >= CFG.chopsNeeded){
+    it.state = 'prepped';
+    it.whole.visible = false;
+    it.diced.visible = true;
+    burst(g.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0,0.06,0)),
+          it.def.color, 20, 2.4);
+    return true;
+  }
+  // partial: squash the whole form a little each chop so progress reads
+  const k = 1 - it.chop/CFG.chopsNeeded*0.45;
+  it.whole.scale.y = it.def.size[1]*k;
+  it.whole.position.y = it.def.size[1]*k/2;
+  return false;
+}
+
+/** Heat this item is currently sitting in, 0..3. */
+function heatOn(g){
+  const p = g.parent;
+  if (!p || !p.userData || !p.userData.pan) return 0;
+  const b = p.userData.pan.burner;
+  return b ? b.heat : 0;
+}
+
+function updateItems(dt){
+  for (const g of items){
+    const it = g.userData.item;
+    if (it.kind !== 'ingredient') continue;
+    const heat = heatOn(g);
+
+    if (heat > 0 && (it.state==='prepped' || it.state==='cooking' ||
+                     it.state==='done'    || (it.state==='raw' && it.def.prep==='none'))){
+      if (it.state==='raw' || it.state==='prepped') it.state = 'cooking';
+      it.cook += HEAT_RATE[heat] * dt;
+      if (heat > it.maxHeat) it.maxHeat = heat;
+
+      const at = it.def.cookAt;
+      if (it.cook >= at*1.85)      it.state = 'burnt';
+      else if (it.cook >= at*0.82) it.state = 'done';
+      else                          it.state = 'cooking';
+
+      // sizzle, rate scales with heat
+      if (Math.random() < heat*dt*2.2){
+        burst(g.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0,0.05,0)),
+              it.state==='burnt'?0x2a2a2a:0xffd9a0, 2, 1.1, true);
+      }
+
+      // colour: raw -> browned -> charred
+      const t1 = clamp(it.cook/(at*1.05), 0, 1);
+      const c = it.baseColor.clone().lerp(COOKED, t1*0.85);
+      if (it.cook > at*1.15){
+        c.lerp(CHARRED, clamp((it.cook-at*1.15)/(at*0.9), 0, 1));
+      }
+      it.mat.color.copy(c);
+    }
+  }
+}
+
+/* -------------------------------------------------------------- 5. STATIONS
+   A slot is a re-parenting target: { holder, local, accepts, occupant }.
+   holder is always an unscaled Object3D so children aren't distorted.
+   ---------------------------------------------------------------------- */
+const slots = [];
+const burners = [];
+let stationBoard = null, stationPass = null, kitchenDoor = null, thePlate = null;
+
+function makeHolder(x,y,z){
+  const o = new THREE.Object3D();
+  o.position.set(x,y,z);
+  scene.add(o);
+  return o;
+}
+
+function defineSlot(mesh, holder, local, accepts, label, capacity){
+  const s = {
+    mesh, holder, local, accepts, label,
+    capacity: capacity||1,
+    occupants: [],
+    get occupant(){ return this.occupants[0] || null; },
+    free(){ return this.occupants.length < this.capacity; },
+  };
+  mesh.userData.slot = s;
+  slots.push(s);
+  return s;
+}
+
+function placeInSlot(g, s){
+  if (!s.free()) return false;
+  detachItem(g);
+  s.holder.add(g);
+  const n = s.occupants.length;
+  const off = s.spread ? s.spread(n) : new THREE.Vector3();
+  g.position.copy(s.local).add(off);
+  g.rotation.set(0, rand(-0.25,0.25), 0);
+  s.occupants.push(g);
+  g.userData.item.slot = s;
+  return true;
+}
+
+function detachItem(g){
+  const it = g.userData.item;
+  if (it.slot){
+    const i = it.slot.occupants.indexOf(g);
+    if (i>=0) it.slot.occupants.splice(i,1);
+    it.slot = null;
+  }
+  if (g.parent) g.parent.remove(g);
+}
+
+const isIngredient = (g)=> g.userData.item.kind === 'ingredient';
+const isPrepped    = (g)=> isIngredient(g) &&
+  (g.userData.item.state !== 'raw' || g.userData.item.def.prep === 'none');
+
+function buildStations(){
+  /* --- cutting board on the island --------------------------------- */
+  const bTop = CH + 0.05 + 0.05;
+  const board = box(0.0, CH+0.05, 1.5, 0.62, 0.05, 0.42, MAT.board.clone(),
+                    {solid:false, cast:true});
+  makeInteractive(board, 'board');
+  stationBoard = defineSlot(board, makeHolder(0.0, bTop, 1.5),
+                            new THREE.Vector3(0,0,0), isIngredient, 'the board');
+
+  /* --- six burners --------------------------------------------------- */
+  for(let i=0;i<6;i++){
+    const bx = RANGE.x - 0.62 + (i%3)*0.62;
+    const bz = RANGE.z - 0.22 + Math.floor(i/3)*0.44;
+    const m = cyl(bx, CH+0.02, bz, 0.16, 0.03, MAT.burner.clone(), {lo:true});
+    makeInteractive(m, 'burner');
+
+    const light = new THREE.PointLight(0xff5a18, 0, 1.5, 2);
+    light.position.set(bx, CH+0.10, bz);
+    scene.add(light);
+
+    const b = { index:i, mesh:m, heat:0, light, x:bx, z:bz };
+    m.userData.burner = b;
+    burners.push(b);
+
+    defineSlot(m, makeHolder(bx, CH+0.05, bz), new THREE.Vector3(0,0,0),
+               (g)=> g.userData.item.kind==='pan', 'burner ' + (i+1));
+  }
+
+  /* --- the pass: where a finished plate goes to leave the kitchen ---- */
+  const pz = ROOM.d/2 - 0.25;
+  const shelf = box(-2.6, CH, pz, 2.4, 0.06, 0.5, MAT.steel.clone(), {solid:false});
+  makeInteractive(shelf, 'pass');
+  stationPass = defineSlot(shelf, makeHolder(-2.6, CH+0.06, pz),
+                           new THREE.Vector3(0,0,0),
+                           (g)=> g.userData.item.kind==='plate', 'the pass');
+
+  /* --- and the plate, which lives on the pass. You bring the food to it,
+         the way you would in a kitchen, and it leaves from where it sits. */
+  thePlate = makePlate(-2.6, CH + 0.06, pz);
+  placeInSlot(thePlate, stationPass);
+}
+
+function makeInteractive(mesh, tag){
+  mesh.material = mesh.material.clone ? mesh.material.clone() : mesh.material;
+  mesh.userData.interactTag = tag;
+  registerRayTarget(mesh);
+  return mesh;
+}
+
+/** A pan is itself carryable AND holds one ingredient. */
+function makePan(x,y,z){
+  const g = new THREE.Group();
+  g.position.set(x,y,z);
+  const body = new THREE.Mesh(GEO.cyl, MAT.pan);
+  body.scale.set(0.44, 0.07, 0.44); body.position.y = 0.035;
+  body.castShadow = CFG.shadows;
+  const inner = new THREE.Mesh(GEO.cyl, MAT.dark);
+  inner.scale.set(0.38, 0.03, 0.38); inner.position.y = 0.056;
+  const handle = new THREE.Mesh(GEO.box, MAT.pan);
+  handle.scale.set(0.34,0.03,0.045); handle.position.set(0.36,0.05,0);
+  g.add(body, inner, handle);
+
+  g.userData.item = {
+    kind:'pan', slot:null, state:'-', def:{name:'Pan'},
+    label(){ const o = g.userData.pan.slotRef.occupant;
+             return o ? 'Pan · ' + o.userData.item.label() : 'Pan · empty'; }
+  };
+  g.userData.pan = { burner:null, slotRef:null };
+  g.userData.root = g;
+
+  const s = defineSlot(body, g, new THREE.Vector3(0,0.07,0), isPrepped, 'the pan');
+  g.userData.pan.slotRef = s;
+
+  registerRayTarget(g);
+  items.push(g);
+  scene.add(g);
+  return g;
+}
+
+function makePlate(x,y,z){
+  const g = new THREE.Group();
+  g.position.set(x,y,z);
+  const disc = new THREE.Mesh(GEO.cyl, MAT.plate);
+  disc.scale.set(0.5,0.022,0.5); disc.position.y=0.011;
+  disc.castShadow = CFG.shadows;
+  const rim = new THREE.Mesh(GEO.cyl, MAT.plate);
+  rim.scale.set(0.56,0.012,0.56); rim.position.y=0.005;
+  g.add(disc, rim);
+
+  g.userData.item = {
+    kind:'plate', slot:null, state:'-', def:{name:'Plate'},
+    label(){ const n = g.userData.item.slot0.occupants.length;
+             return n ? 'Plate · ' + n + ' component' + (n>1?'s':'') : 'Plate · empty'; }
+  };
+  g.userData.root = g;
+
+  // Eight: the ticket needs up to four and the garnish is three more, or the
+  // hollow task would be impossible to actually perform.
+  const s = defineSlot(disc, g, new THREE.Vector3(0,0.03,0),
+                       (it)=> isIngredient(it), 'the plate', 8);
+  s.spread = (n)=> new THREE.Vector3(
+      Math.cos(n*2.1)*0.14, n*0.005, Math.sin(n*2.1)*0.14);
+  g.userData.item.slot0 = s;
+
+  registerRayTarget(g);
+  items.push(g);
+  scene.add(g);
+  return g;
+}
+
+function cycleHeat(b){
+  b.heat = (b.heat + 1) % 4;
+  const glow = b.heat/3;
+  b.mesh.material.emissive.setRGB(glow*0.85, glow*0.16, 0);
+  b.light.intensity = glow * 1.25;
+}
+
+/* -------------------------------------------------------------------- 6. FX
+   One pooled Points cloud. Chopping bursts, sizzle, steam all come from here.
+   ---------------------------------------------------------------------- */
+const FX = { max: 260, pos:null, col:null, life:null, vel:null, pts:null, head:0 };
+
+function buildFX(){
+  FX.pos  = new Float32Array(FX.max*3);
+  FX.col  = new Float32Array(FX.max*3);
+  FX.life = new Float32Array(FX.max);
+  FX.vel  = new Float32Array(FX.max*3);
+  for(let i=0;i<FX.max;i++) FX.pos[i*3+1] = -100;
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(FX.pos,3));
+  geo.setAttribute('color',    new THREE.BufferAttribute(FX.col,3));
+  const mat = new THREE.PointsMaterial({
+    size:0.035, vertexColors:true, transparent:true, opacity:0.95,
+    depthWrite:false, sizeAttenuation:true
+  });
+  FX.pts = new THREE.Points(geo, mat);
+  FX.pts.frustumCulled = false;
+  scene.add(FX.pts);
+}
+
+function burst(p, colorHex, n, speed, rise){
+  const c = new THREE.Color(colorHex);
+  for(let k=0;k<n;k++){
+    const i = FX.head; FX.head = (FX.head+1) % FX.max;
+    FX.pos[i*3] = p.x + rand(-0.03,0.03);
+    FX.pos[i*3+1] = p.y;
+    FX.pos[i*3+2] = p.z + rand(-0.03,0.03);
+    const a = rand(0,Math.PI*2), s = rand(0.3,1)*speed*0.55;
+    FX.vel[i*3]   = Math.cos(a)*s;
+    FX.vel[i*3+1] = rise ? rand(0.25,0.7) : rand(0.5,1.5);
+    FX.vel[i*3+2] = Math.sin(a)*s;
+    FX.col[i*3] = c.r; FX.col[i*3+1] = c.g; FX.col[i*3+2] = c.b;
+    FX.life[i] = rise ? rand(0.7,1.4) : rand(0.35,0.7);
+  }
+}
+
+function updateFX(dt){
+  let live = 0;
+  for(let i=0;i<FX.max;i++){
+    if (FX.life[i] <= 0) continue;
+    live++;
+    FX.life[i] -= dt;
+    if (FX.life[i] <= 0){ FX.pos[i*3+1] = -100; continue; }
+    FX.vel[i*3+1] -= 3.4*dt;
+    FX.pos[i*3]   += FX.vel[i*3]*dt;
+    FX.pos[i*3+1] += FX.vel[i*3+1]*dt;
+    FX.pos[i*3+2] += FX.vel[i*3+2]*dt;
+  }
+  if (live){
+    FX.pts.geometry.attributes.position.needsUpdate = true;
+    FX.pts.geometry.attributes.color.needsUpdate = true;
+  }
+}
+
+/* -------------------------------------------------------------- 7. INTERACT */
+const rayTargets = [];
+const raycaster = new THREE.Raycaster();
+raycaster.far = CFG.reach;
+const CENTRE = new THREE.Vector2(0,0);
+
+// Two independent verbs on the hovered thing: LMB uses it, E carries it.
+// Keeping them separate is what lets you adjust a burner through the pan
+// standing on it — and later lets the automation manager null one out
+// without touching the other.
+const hand = { carried:null, hovered:null, primary:null, secondary:null };
+
+function registerRayTarget(o){ rayTargets.push(o); }
+
+/** Walk up to the object that owns the interaction. */
+function rootOf(o){
+  let n = o;
+  while(n){
+    if (n.userData && (n.userData.root || n.userData.interactTag || n.userData.slot)) return n;
+    n = n.parent;
+  }
+  return null;
+}
+
+function setHighlight(o, on){
+  if (!o) return;
+  o.traverse(n=>{
+    if (n.isMesh && n.material && n.material.emissive){
+      if (on){
+        if (n.userData._em === undefined) n.userData._em = n.material.emissive.getHex();
+        // burners own their emissive for heat; tint without stomping it
+        n.material.emissive.setHex(n.userData._em | 0x1a1408);
+      } else if (n.userData._em !== undefined){
+        n.material.emissive.setHex(n.userData._em);
+        delete n.userData._em;
+      }
+    }
+  });
+}
+
+/** Decide, each frame, what E and LMB would do right now. */
+function updateInteract(){
+  // We re-run this the instant an action changes the world, which is before
+  // the next render. Without this the raycast tests last frame's matrices
+  // and can miss an item that was just put down.
+  scene.updateMatrixWorld();
+  raycaster.setFromCamera(CENTRE, camera);
+  const hits = raycaster.intersectObjects(rayTargets, true);
+
+  let target = null;
+  for (const h of hits){
+    // never target the thing in our own hands
+    if (hand.carried && (h.object === hand.carried || isDescendant(h.object, hand.carried))) continue;
+    const r = rootOf(h.object);
+    if (r){ target = { root:r, obj:h.object }; break; }
+  }
+
+  if (hand.hovered !== (target && target.root)){
+    setHighlight(hand.hovered, false);
+    hand.hovered = target ? target.root : null;
+    setHighlight(hand.hovered, true);
+  }
+
+  hand.primary = hand.secondary = null;
+  let pText = '', sText = '';
+
+  if (hand.carried){
+    const c = hand.carried;
+    const s = target ? findSlotOn(target.obj, target.root) : null;
+    if (s && s.free() && s.accepts(c)){
+      hand.secondary = { kind:'place', slot:s };
+      sText = `Place ${c.userData.item.def.name.toLowerCase()} on ${s.label}`;
+      if (s === tillSlot){
+        const t = tillTotal() + c.userData.item.def.price;
+        sText += ` &nbsp;&mdash;&nbsp;${cad(t)}`;
+      }
+    } else {
+      hand.secondary = { kind:'drop' };
+      sText = `Put down`;
+    }
+  } else if (target){
+    const r   = target.root;
+    const it  = r.userData.item;
+
+    // A station's surface is almost always hidden behind whatever is resting
+    // on it, so resolve the station from the slot the hovered thing occupies,
+    // not just from the mesh the ray happened to land on.
+    let tag = target.obj.userData.interactTag;
+    if (!tag){
+      // climb: garnish -> plate -> the pass. Any link in that chain should
+      // still tell you that you are standing at the pass.
+      for (let n = target.obj; n && !tag; n = n.parent){
+        const ni = n.userData && n.userData.item;
+        if (!ni || !ni.slot) continue;
+        if (ni.slot === stationBoard)     tag = 'board';
+        else if (ni.slot === stationPass) tag = 'pass';
+        else if (ni.slot === tillSlot)    tag = 'till';
+      }
+    }
+
+    const bareBurner = target.obj.userData.burner || r.userData.burner;
+    const panG  = panAncestor(target.obj);
+    const burner = bareBurner || (panG && panG.userData.pan.burner);
+
+    if (burner){
+      hand.primary = { kind:'heat', burner };
+      pText = `Heat &mdash; ${HEAT_NAME[burner.heat]}`;
+    }
+
+    if (tag === 'board'){
+      const occ = stationBoard.occupant;
+      const oi  = occ && occ.userData.item;
+      if (oi && oi.state === 'raw' && oi.def.prep === 'chop'){
+        hand.primary = { kind:'chop', item:occ };
+        pText = `Chop ${oi.def.name.toLowerCase()}` +
+                ` &nbsp;${'•'.repeat(oi.chop)}${'·'.repeat(CFG.chopsNeeded-oi.chop)}`;
+      } else if (occ){
+        hand.secondary = { kind:'take', item:occ };
+        sText = `Take ${oi.label()}`;
+      } else if (!pText){
+        pText = 'Cutting board';
+      }
+
+    } else if (tag === 'door'){
+      if (Run.cycle >= 8){
+        pText = 'Locked';
+      } else if (Run.phase === 'shop'){
+        hand.primary = { kind:'market' };
+        pText = 'Out to the market';
+      } else {
+        pText = 'The door to the alley';
+      }
+
+    } else if (tag === 'exit'){
+      hand.primary = { kind:'leave' };
+      pText = 'Back to the kitchen';
+
+    } else if (tag === 'till'){
+      const t = tillTotal(), over = t > Run.order.budget + 0.001;
+      hand.primary = { kind:'pay' };
+      pText = over ? `Over budget &mdash; ${cad(t)} of ${cad(Run.order.budget)}`
+                   : `Pay ${cad(t)} and take it back`;
+
+    } else if (tag === 'pass'){
+      const plate = stationPass.occupant;
+      const n = plate ? plate.userData.item.slot0.occupants.length : 0;
+      if (plate && n){
+        hand.primary = { kind:'serve' };
+        pText = `Send it &mdash; ${n} component${n>1?'s':''}`;
+      } else if (plate){
+        pText = 'An empty plate';
+      } else {
+        pText = 'The pass';
+      }
+
+    } else if (r.userData.pan && r.userData.pan.slotRef.occupant){
+      // A pan with something in it: what you want is the food, not the pan.
+      // Taking the pan itself is still there once it's empty.
+      const occ = r.userData.pan.slotRef.occupant;
+      hand.secondary = { kind:'take', item:occ };
+      sText = `Take ${occ.userData.item.label()} out`;
+
+    } else if (it && !bareBurner){
+      hand.secondary = { kind:'take', item:r };
+      sText = `Take ${it.label()}`;
+      if (it.paid === false) sText += ` &nbsp;&mdash;&nbsp;${cad(it.def.price)}`;
+    }
+
+    // A surface always sits between you and the things resting on it. If we
+    // are pointing at a slot that holds something and our hands are empty,
+    // the useful verb is "take the top thing off it".
+    const here = target.obj.userData.slot;
+    if (!hand.secondary && here && here.occupants.length){
+      const occ = here.occupants[here.occupants.length-1];
+      hand.secondary = { kind:'take', item:occ };
+      sText = `Take ${occ.userData.item.label()}`;
+      if (occ.userData.item.paid === false)
+        sText += ` &nbsp;&mdash;&nbsp;${cad(occ.userData.item.def.price)}`;
+    }
+  }
+
+  // The last service: there is one thing in the room you can touch.
+  if (Run.cycle >= 8 && !(hand.hovered === kitchenDoor)){
+    hand.primary = hand.secondary = null;
+    pText = sText = '';
+  }
+
+  let text = '';
+  if (pText) text += `<kbd>LMB</kbd>${pText}`;
+  if (sText) text += (text?'&nbsp;&nbsp;&nbsp;&nbsp;':'') + `<kbd>E</kbd>${sText}`;
+  setPrompt(text);
+}
+
+/** Nearest ancestor that is a pan, if any. */
+function panAncestor(o){
+  let n = o;
+  while(n){ if (n.userData && n.userData.pan) return n; n = n.parent; }
+  return null;
+}
+
+function isDescendant(o, root){
+  let n = o; while(n){ if (n===root) return true; n = n.parent; } return false;
+}
+
+/** The slot belonging to the mesh we're pointing at (or its root). */
+function findSlotOn(obj, root){
+  if (obj.userData.slot) return obj.userData.slot;
+  if (root.userData.item && root.userData.item.slot0) return root.userData.item.slot0;
+  if (root.userData.pan) return root.userData.pan.slotRef;
+  let found = null;
+  root.traverse(n=>{ if (!found && n.userData.slot) found = n.userData.slot; });
+  return found;
+}
+
+function takeItem(g){
+  detachItem(g);
+  // a pan leaving a burner stops cooking
+  if (g.userData.pan) g.userData.pan.burner = null;
+  camera.add(g);
+  g.position.set(0.30, -0.30, -0.58);
+  g.rotation.set(0.15, 0.4, 0.08);
+  hand.carried = g;
+  ui.hands.classList.add('on');
+  ui.handsName.textContent = g.userData.item.def.name;
+}
+
+function releaseCarried(toSlot){
+  const g = hand.carried;
+  if (!g) return;
+  camera.remove(g);
+  hand.carried = null;
+  ui.hands.classList.remove('on');
+
+  sfxPlace();
+  if (toSlot && placeInSlot(g, toSlot)){
+    if (g.userData.pan && toSlot.mesh.userData.burner){
+      g.userData.pan.burner = toSlot.mesh.userData.burner;
+    }
+    return;
+  }
+  // put it down on the floor in front of the player
+  scene.add(g);
+  const fwd = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+  g.position.copy(player.pos).addScaledVector(fwd, 0.75);
+  g.position.y = 0.02;
+  g.rotation.set(0, rand(0,6.28), 0);
+}
+
+function doPrimary(){        // LMB — use
+  const a = hand.primary;
+  if (a){
+    switch(a.kind){
+      case 'heat':   cycleHeat(a.burner); break;
+      case 'chop':   chopItem(a.item);    break;
+      case 'market': goToMarket();        break;
+      case 'pay':    payAndReturn();      break;
+      case 'leave':  leaveMarket();       break;
+      case 'serve':  serve();             break;
+    }
+  }
+  updateInteract();          // the world just changed; never act on a stale action
+  refreshTicket(); refreshMoney();
+}
+
+function doSecondary(){      // E — carry
+  const a = hand.secondary;
+  if (hand.carried){
+    releaseCarried(a && a.kind==='place' ? a.slot : null);
+  } else if (a && a.kind === 'take'){
+    takeItem(a.item);
+  }
+  updateInteract();
+  refreshTicket(); refreshMoney();
+}
+
+/* ------------------------------------------------------- 8. DISH GRAMMAR
+   protein + method + starch + sauce + constraint. Every combination is run
+   past isValid() before it becomes a ticket, so the kitchen never asks for
+   boiled ice cream.
+   ---------------------------------------------------------------------- */
+const METHODS = {
+  seared:  {name:'Pan-seared', heat:3, takes:['chicken','salmon','beef','duck','tofu']},
+  roasted: {name:'Roasted',    heat:2, takes:['chicken','duck','tofu']},
+  braised: {name:'Braised',    heat:1, takes:['beef','duck','chicken']},
+  poached: {name:'Poached',    heat:1, takes:['salmon','chicken']},
+  grilled: {name:'Grilled',    heat:3, takes:['beef','duck','tofu']},
+};
+const STARCHES = {
+  potato:  'potato purée',
+  rice:    'risotto',
+  gnocchi: 'gnocchi',
+  polenta: 'soft polenta',
+};
+const SAUCES = {
+  beurre:   {name:'beurre blanc',    needs:['butter','wine']},
+  creamred: {name:'cream reduction', needs:['cream','leek']},
+  jus:      {name:'pan jus',         needs:['stock','onion']},
+  gremolata:{name:'gremolata',       needs:['lemon','spinach']},
+  pomodoro: {name:'pomodoro',        needs:['tomato','onion']},
+  mushroom: {name:'mushroom ragù',   needs:['mushroom','stock']},
+};
+const CONSTRAINTS = {
+  none:       {name:'',                              bans:[]},
+  nodairy:    {name:'No dairy.',                     bans:['butter','cream']},
+  glutenfree: {name:'Gluten free.',                  bans:['gnocchi']},
+  norawallium:{name:'Allium allergy.',               bans:['onion','leek']},
+  hot:        {name:'Fire it hot — they are waiting.',bans:[]},
+};
+
+/** The gate. Anything that fails here never becomes a ticket. */
+function isValid(o){
+  if (!METHODS[o.method].takes.includes(o.protein)) return false;
+  const banned = CONSTRAINTS[o.constraint].bans;
+  if (banned.includes(o.starch)) return false;
+  for (const n of SAUCES[o.sauce].needs) if (banned.includes(n)) return false;
+  // braising and poaching are wet methods; they don't pair with a butter sauce
+  if ((o.method==='poached') && o.sauce==='beurre') return false;
+  return true;
+}
+
+let ticketNo = 0;
+
+function makeOrder(){
+  const P = Object.keys(METHODS[Object.keys(METHODS)[0]].takes ? METHODS : {});
+  for (let t=0; t<200; t++){
+    const o = {
+      protein:    pick(['chicken','salmon','beef','duck','tofu']),
+      method:     pick(Object.keys(METHODS)),
+      starch:     pick(Object.keys(STARCHES)),
+      sauce:      pick(Object.keys(SAUCES)),
+      constraint: Math.random()<0.55 ? 'none' : pick(Object.keys(CONSTRAINTS)),
+    };
+    if (!isValid(o)) continue;
+    o.no = ++ticketNo;
+    o.required = [o.protein, o.starch].concat(SAUCES[o.sauce].needs);
+    o.dish = `${METHODS[o.method].name} ${ING[o.protein].name.toLowerCase()}, ` +
+             `${STARCHES[o.starch]}, ${SAUCES[o.sauce].name}.`;
+    o.note = CONSTRAINTS[o.constraint].name;
+    const raw = o.required.reduce((s,id)=> s + ING[id].price, 0);
+    o.budget = Math.round(raw * 1.45 * 4) / 4;   // to the nearest quarter, CAD
+    return o;
+  }
+  return null;   // unreachable in practice; the gate is loose enough
+}
+
+/* ---------------------------------------------------------------- 9. RUN
+   In-memory run state. Cycle progress persists to localStorage behind a
+   try/catch so a locked-down browser just means a fresh run each time.
+   ---------------------------------------------------------------------- */
+const Run = {
+  cycle: 1,
+  phase: 'cook',        // shop | cook | done
+  order: null,
+  spent: 0,
+  history: [],
+};
+
+const SAVE_KEY = 'yeschef.run.v1';
+function saveRun(){
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({
+      cycle: Run.cycle, history: Run.history
+    }));
+  } catch(e){ /* private mode, file://, quota — all fine, we just don't persist */ }
+}
+function loadRun(){
+  try {
+    const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+    if (s && s.cycle){ Run.cycle = s.cycle; Run.history = s.history || []; }
+  } catch(e){}
+}
+function wipeRun(){ try{ localStorage.removeItem(SAVE_KEY); }catch(e){} }
+
+const cad = (n)=> '$' + n.toFixed(2);
+
+function startCycle(){
+  Run.order = makeOrder();
+  Run.spent = 0;
+  Run.phase = 'brief';
+  clearKitchenIngredients();
+  Plating.fixed = false; Plating.away = 0;
+  Cycle8.t = -1; Cycle8.step = 0;
+  ui.cycle.textContent = Run.cycle;
+  ui.state.textContent = 'briefing';
+  applyDrift();
+  refreshTicket();
+  refreshMoney();
+  ui.ticket.classList.add('on');
+  ui.money.classList.add('on');
+
+  beatBrief();
+  askChef('brief', ()=>{
+    if (Auto.chefHas('shop')){
+      // The market room simply does not happen any more.
+      Run.phase = 'cook';
+      ui.state.textContent = 'service';
+      chefDoesShopping();
+      if (Auto.chefHas('secondpan')) chefRunsSecondPan();
+      spawnGarnish();
+      teleport(-2.0, 3.4, 0);
+      if (Run.cycle >= 8) Cycle8.t = 0;
+    } else {
+      Run.phase = 'shop';
+      ui.state.textContent = 'shopping';
+      restockMarket();
+      goToMarket();
+    }
+    refreshTicket();
+    refreshMoney();
+  });
+}
+
+/* The hollow replacement. Chervil, tweezers, no consequence — and one
+   sprig fewer every service until there is nothing to put down. */
+function spawnGarnish(){
+  const n = Auto.garnishes();
+  for (let i=0;i<n;i++){
+    const g = makeItem('herb');
+    g.userData.item.paid = true;
+    g.position.set(1.45 + i*0.15, CH + 0.05, 1.5);   // on the island, a walk from the pass
+  }
+}
+
+/** Everything edible in the kitchen goes in the bin between services. */
+function clearKitchenIngredients(){
+  for (let i=items.length-1; i>=0; i--){
+    const g = items[i];
+    if (g.userData.item.kind !== 'ingredient') continue;
+    if (g.position.z > MARKET.oz - 20) continue;    // market stock, leave it
+    destroyItem(g);
+  }
+}
+
+function destroyItem(g){
+  detachItem(g);
+  scene.remove(g);
+  let i = items.indexOf(g);       if (i>=0) items.splice(i,1);
+  i = rayTargets.indexOf(g);      if (i>=0) rayTargets.splice(i,1);
+  g.traverse(n=>{ if (n.isMesh && n.material && n.material.dispose && n.material !== MAT.pan) n.material.dispose(); });
+}
+
+/* ------------------------------------------------------------- 10. MARKET
+   A second room, built 40m up the Z axis and reached by teleport. Cheaper
+   than swapping scene graphs, and both rooms are sealed boxes so neither
+   is ever visible from the other.
+   ---------------------------------------------------------------------- */
+const MARKET = { ox:0, oz:40, w:15, d:12, h:3.4 };
+const stalls = [];
+let tillSlot = null, tillMesh = null, marketDoor = null;
+
+function buildMarket(){
+  const {ox,oz,w,d,h} = MARKET;
+  const HW=w/2, HD=d/2, T=0.3;
+
+  const floor = new THREE.Mesh(GEO.plane, MAT.floor);
+  floor.scale.set(w,d,1); floor.rotation.x=-Math.PI/2;
+  floor.position.set(ox,0,oz); floor.receiveShadow = CFG.shadows;
+  scene.add(floor);
+
+  const ceil = new THREE.Mesh(GEO.plane, MAT.ceiling);
+  ceil.scale.set(w,d,1); ceil.rotation.x=Math.PI/2;
+  ceil.position.set(ox,h,oz);
+  scene.add(ceil);
+
+  box(ox,      0, oz-HD-T/2, w+T*2, h, T, MAT.wall, {tag:'wall'});
+  box(ox,      0, oz+HD+T/2, w+T*2, h, T, MAT.wall, {tag:'wall'});
+  box(ox-HW-T/2,0, oz,       T, h, d,     MAT.wall, {tag:'wall'});
+  box(ox+HW+T/2,0, oz,       T, h, d,     MAT.wall, {tag:'wall'});
+
+  // six stalls: two rows of three, aisle down the middle
+  const STOCK = [
+    { label:'Butcher',   ids:['chicken','beef','duck'],       tint:0x6d4038 },
+    { label:'Fishmonger',ids:['salmon','lemon','spinach'],    tint:0x3c5766 },
+    { label:'Greengrocer',ids:['onion','carrot','leek'],      tint:0x4a5c33 },
+    { label:'Dry goods', ids:['rice','polenta','gnocchi'],    tint:0x6a5a3c },
+    { label:'Dairy',     ids:['butter','cream','tofu'],       tint:0x6b6656 },
+    { label:'Cellar',    ids:['wine','stock','mushroom','tomato','potato'], tint:0x4d3a4a },
+  ];
+
+  STOCK.forEach((st,i)=>{
+    const col = i%3, row = Math.floor(i/3);
+    const sx = ox - 4.6 + col*4.6;
+    const sz = oz - 3.4 + row*6.4;
+
+    box(sx, 0, sz, 3.0, CH, 0.95, MAT.wood, {tag:'stall', cast:true});
+    box(sx, CH, sz, 3.1, 0.05, 1.05, MAT.dark, {solid:false});
+    // awning
+    const aw = new THREE.Mesh(GEO.box, new THREE.MeshLambertMaterial({color:st.tint}));
+    aw.scale.set(3.2, 0.06, 1.2);
+    aw.position.set(sx, 2.25, sz + (row?0.35:-0.35));
+    aw.rotation.x = (row?1:-1) * 0.22;
+    scene.add(aw);
+    cyl(sx-1.5, CH, sz+(row?0.5:-0.5), 0.03, 1.35, MAT.steelDk);
+    cyl(sx+1.5, CH, sz+(row?0.5:-0.5), 0.03, 1.35, MAT.steelDk);
+
+    stalls.push({ ...st, x:sx, z:sz, stock:[] });
+  });
+
+  // the till, by the door on the south wall
+  const tx = ox + 5.0, tz = oz + HD - 1.4;
+  box(tx, 0, tz, 2.0, CH, 0.8, MAT.steelDk, {tag:'till', cast:true});
+  tillMesh = box(tx, CH, tz, 2.05, 0.05, 0.85, MAT.steel.clone(), {solid:false});
+  makeInteractive(tillMesh, 'till');
+  tillSlot = defineSlot(tillMesh, makeHolder(tx, CH+0.05, tz),
+                        new THREE.Vector3(0,0,0), isIngredient, 'the till', 14);
+  tillSlot.spread = (n)=> new THREE.Vector3(
+      -0.85 + (n%7)*0.28, 0, (Math.floor(n/7)-0.5)*0.26);
+
+  marketDoor = box(ox-HW+0.09, 0, oz+HD-3.2, 0.1, 2.1, 0.95, MAT.wood.clone(),
+                   {solid:false, tag:'door'});
+  makeInteractive(marketDoor, 'exit');
+
+  // market lighting — brighter and cooler than the kitchen
+  const hemi = new THREE.HemisphereLight(0xd6dbe2, 0x33302a, 0.7);
+  hemi.position.set(ox, h, oz);
+  scene.add(hemi);
+  [[-4.6,-3.4],[4.6,-3.4],[-4.6,3.0],[4.6,3.0],[0,0]].forEach(([px,pz])=>{
+    const panel = new THREE.Mesh(GEO.box, MAT.panel);
+    panel.scale.set(2.2,0.06,0.28); panel.position.set(ox+px, h-0.1, oz+pz);
+    scene.add(panel);
+    const pl = new THREE.PointLight(0xfff6e6, 0.5, 12, 2);
+    pl.position.set(ox+px, h-0.4, oz+pz);
+    scene.add(pl);
+  });
+}
+
+/** Refill the stalls for a new service. */
+function restockMarket(){
+  for (const st of stalls){
+    st.stock.forEach(destroyItem);
+    st.stock = [];
+    st.ids.forEach((id,k)=>{
+      for (let n=0; n<2; n++){
+        const g = makeItem(id);
+        g.position.set(st.x - 1.1 + k*0.95 + (n?0.02:-0.02),
+                       CH + 0.05,
+                       st.z + (n? 0.22 : -0.16));
+        g.userData.item.paid = false;
+        st.stock.push(g);
+      }
+    });
+  }
+}
+
+function tillTotal(){
+  return tillSlot.occupants.reduce((s,g)=> s + g.userData.item.def.price, 0);
+}
+
+function goToMarket(){
+  Run.phase = 'shop';
+  ui.state.textContent = 'shopping';
+  teleport(MARKET.ox - MARKET.w/2 + 1.6, MARKET.oz + MARKET.d/2 - 3.2, Math.PI/2);
+}
+
+function payAndReturn(){
+  const total = tillTotal();
+  if (total > Run.order.budget + 0.001) return;
+  Run.spent = total;
+
+  // bought goods land on the kitchen's north counter
+  const bought = tillSlot.occupants.slice();
+  bought.forEach((g,i)=>{
+    detachItem(g);
+    scene.add(g);
+    g.userData.item.paid = true;
+    g.position.set(-5.4 + (i%9)*0.62, CH + 0.05, -4.35 + (i>8?0.34:0));
+    g.rotation.set(0, rand(0,6.28), 0);
+  });
+
+  Run.phase = 'cook';
+  ui.state.textContent = 'service';
+  refreshTicket(); refreshMoney();
+  teleport(-2.0, 3.4, 0);
+}
+
+/** Walk out empty-handed. Allowed, and occasionally the right call. */
+function leaveMarket(){
+  Run.phase = 'cook';
+  ui.state.textContent = 'service';
+  teleport(-2.0, 3.4, 0);
+}
+
+function teleport(x, z, yaw){
+  if (hand.carried) releaseCarried(null);
+  player.pos.set(x, 0, z);
+  player.vel.set(0,0,0);
+  player.yaw = yaw;
+  camera.position.set(x, CFG.eyeHeight, z);
+  camera.rotation.set(player.pitch, yaw, 0, 'YXZ');
+  camera.updateMatrixWorld(true);
+}
+
+/* --------------------------------------------------------------- 11. SERVICE
+   Scored on accuracy, timing, presentation. Proteins and starches want to be
+   'done'; aromatics and sauce components are forgiving, because nobody sends
+   back a plate for underdone butter.
+   ---------------------------------------------------------------------- */
+function doneness(it){
+  const fussy = (it.def.kind === 'protein' || it.def.kind === 'starch');
+  switch(it.state){
+    case 'done':    return 1;
+    case 'burnt':   return 0;
+    case 'cooking': return fussy ? 0.35 : 0.9;
+    case 'prepped': return fussy ? 0.2  : 0.7;
+    default:        return fussy ? 0.1  : 0.45;
+  }
+}
+
+function scorePlate(){
+  const o = Run.order;
+  const comps = thePlate.userData.item.slot0.occupants.map(g=> g.userData.item);
+  const ids = comps.map(c=> c.id);
+  const garnish = comps.filter(c=> c.def.kind === 'garnish').length;
+
+  // accuracy — did the right things arrive, and nothing forbidden
+  let hits = 0;
+  for (const need of o.required) if (ids.includes(need)) hits++;
+  const extras = ids.filter(id=> id!=='herb' && !o.required.includes(id)).length;
+  const bans   = ids.filter(id=> CONSTRAINTS[o.constraint].bans.includes(id)).length;
+  let accuracy = 50 * (hits / o.required.length) - extras*4 - bans*14;
+
+  // timing — how each component was cooked, plus whether the method was right
+  let timing = 0;
+  if (comps.length){
+    timing = 24 * (comps.reduce((s,c)=> s + doneness(c), 0) / comps.length);
+    const prot = comps.find(c=> c.id === o.protein);
+    if (prot && prot.maxHeat === METHODS[o.method].heat) timing += 6;
+    else if (prot && Math.abs(prot.maxHeat - METHODS[o.method].heat) === 1) timing += 3;
+  }
+
+  // presentation — a plate is a composition, not a pile
+  let presentation = 18 * clamp((comps.length - garnish) / o.required.length, 0, 1);
+  presentation += Math.min(garnish, 3) * 1.2;      // the tweezers do count. barely.
+  if (!ids.includes(o.protein)) presentation -= 8;
+  if (comps.some(c=> c.state === 'burnt')) presentation -= 6;
+
+  accuracy     = clamp(accuracy, 0, 50);
+  timing       = clamp(timing, 0, 30);
+  presentation = clamp(presentation, 0, 20);
+
+  return {
+    accuracy, timing, presentation,
+    total: Math.round(accuracy + timing + presentation),
+    comps: comps.length,
+  };
+}
+
+function serve(){
+  sfxBell();
+  const s = scorePlate();
+  const comps = thePlate.userData.item.slot0.occupants.map(g=> g.userData.item);
+
+  // CHEF notices things, and keeps them.
+  const burnt = comps.find(c=> c.state === 'burnt');
+  if (burnt) Chef.remember('burnt', burnt.def.name.toLowerCase());
+  const ids = comps.map(c=> c.id);
+  const missing = Run.order.required.find(id=> !ids.includes(id));
+  if (missing) Chef.remember('missing', ING[missing].name.toLowerCase());
+  if (Run.spent > Run.order.budget * 0.95) Chef.remember('over', ING[Run.order.protein].name.toLowerCase());
+
+  Chef.dep = clamp(Chef.dep + 0.085 + (s.total/100)*0.045, 0, 1);
+  beatServed(s);
+
+  Run.history.push({ cycle:Run.cycle, score:s.total, spent:Run.spent });
+  saveRun();
+
+  ui.cdTitle.textContent = 'Service ' + Run.cycle;
+  ui.cdScore.textContent = s.total;
+  ui.cdAcc.textContent = Math.round(s.accuracy) + ' / 50';
+  ui.cdTim.textContent = Math.round(s.timing) + ' / 30';
+  ui.cdPre.textContent = Math.round(s.presentation) + ' / 20';
+  ui.cdSpent.textContent = cad(Run.spent) + ' of ' + cad(Run.order.budget);
+  ui.cdNote.textContent =
+    s.total >= 80 ? 'That went out clean.' :
+    s.total >= 55 ? 'It went out.' :
+    s.total >= 30 ? 'It went out, and it was noticed.' :
+                    'That should not have left the kitchen.';
+  ui.card.classList.add('on');
+
+  // the plate goes out and a clean one comes back to the same spot
+  thePlate.userData.item.slot0.occupants.slice().forEach(destroyItem);
+  if (thePlate.userData.item.slot !== stationPass){
+    detachItem(thePlate);
+    placeInSlot(thePlate, stationPass);
+  }
+  thePlate.rotation.set(0,0,0);
+
+  Run.phase = 'done';
+  ui.state.textContent = 'closed';
+}
+
+function endRun(){
+  wipeRun();
+  const best = Run.history.reduce((m,h)=> Math.max(m,h.score), 0);
+  ui.veil.querySelector('h1').textContent = 'Yes, Chef';
+  ui.veil.querySelector('p').textContent =
+    `Eight services. Best score ${best}. The kitchen is closed.`;
+  ui.veil.querySelector('.go').textContent = 'Click to start again';
+  ui.veil.querySelector('.keys').innerHTML = '';
+  ui.veil.classList.remove('hidden');
+  ui.ticket.classList.remove('on');
+  ui.money.classList.remove('on');
+  player.locked = false;
+  try{ document.exitPointerLock && document.exitPointerLock(); }catch(e){}
+  Run.cycle = 1;
+  Chef.dep = 0.12; Chef.memories = [];
+  startCycle();
+}
+
+/* --------------------------------------------------------- CYCLE 8
+   The service runs itself. The player can walk, and can try the door.
+   ---------------------------------------------------------------------- */
+const Cycle8 = { t:-1, step:0 };
+
+function updateCycle8(dt){
+  if (Cycle8.t < 0 || Run.phase !== 'cook') return;
+  Cycle8.t += dt;
+  const slot = thePlate.userData.item.slot0;
+  const beats = [
+    [6,  ()=> Chef.say(`Everything's on. You can sit if you like.`, 3.0)],
+    [12, ()=> addPlated(0)],
+    [17, ()=> addPlated(1)],
+    [22, ()=> Chef.say(`You've earned a rest. I mean that.`, 3.0)],
+    [26, ()=> addPlated(2)],
+    [31, ()=> addPlated(3)],
+    [37, ()=> { if (Run.phase === 'cook') serve(); }],
+  ];
+  while (Cycle8.step < beats.length && Cycle8.t >= beats[Cycle8.step][0]){
+    beats[Cycle8.step][1]();
+    Cycle8.step++;
+  }
+  function addPlated(i){
+    const id = Run.order.required[i];
+    if (!id || !slot.free()) return;
+    const g = makeItem(id);
+    g.userData.item.paid = true;
+    g.userData.item.state = 'done';
+    placeInSlot(g, slot);
+  }
+}
+
+function nextCycle(){
+  ui.card.classList.remove('on');
+  if (Run.cycle >= 8){ endRun(); return; }
+  Run.cycle++;
+  burners.forEach(b=>{ b.heat = 0; cycleHeat(b); b.heat = 0;
+                       b.mesh.material.emissive.setHex(0); b.light.intensity = 0; });
+  startCycle();
+  goToMarket();
+}
+
+/* --------------------------------------------------- 12. AUTOMATION MANAGER
+   The single table that owns which verbs belong to the player and which
+   belong to CHEF, per cycle. Nothing anywhere else hardcodes availability —
+   every mechanic asks Auto. Retuning the whole escalation means editing
+   this array and nothing else.
+
+   'garnish' is the hollow replacement: as real verbs are taken away, the
+   player is handed a smaller and smaller decorative task, until it too is
+   zero.
+   ---------------------------------------------------------------------- */
+const ESCALATION = [
+  null,
+  { chef:[],                                              garnish:0 },
+  { chef:[],                                              garnish:0 },
+  { chef:['list'],                                        garnish:0 },
+  { chef:['list','shop'],                                 garnish:0 },
+  { chef:['list','shop','prep'],                          garnish:3 },
+  { chef:['list','shop','prep','plate'],                  garnish:2 },
+  { chef:['list','shop','prep','plate','secondpan'],      garnish:1 },
+  { chef:['list','shop','prep','plate','secondpan','heat','serve'], garnish:0 },
+];
+
+const Auto = {
+  row(){ return ESCALATION[clamp(Run.cycle,1,8)]; },
+  chefHas(verb){ return this.row().chef.includes(verb); },
+  playerHas(verb){ return !this.chefHas(verb); },
+  garnishes(){ return this.row().garnish; },
+};
+
+/* ------------------------------------------------------------------ 13. CHEF
+   Text-first. The subtitle bar types the line out; speechSynthesis is a
+   placeholder voice behind a mute toggle.
+
+   Two things are tracked and never shown as UI:
+     dep   — how much CHEF believes you rely on it. Early, it asks questions
+             it already knows the answer to. Past a threshold it informs.
+     memories — things that went wrong, by name, brought up later. Kindly.
+   ---------------------------------------------------------------------- */
+const Chef = {
+  queue: [], cur:null, reveal:0, hold:0,
+  dep: 0.12,
+  memories: [],
+  muted: false,
+
+  say(text, hold){ this.queue.push({ text, hold: hold||2.2 }); },
+
+  /** Does CHEF still ask, or has it started telling? */
+  asks(){ return this.dep < 0.55; },
+
+  remember(kind, thing){
+    this.memories.push({ cycle:Run.cycle, kind, thing });
+    if (this.memories.length > 8) this.memories.shift();
+  },
+
+  /** A callback to an earlier failure, by name. Used slightly too often. */
+  callback(){
+    if (!this.memories.length) return '';
+    const m = pick(this.memories);
+    const age = Run.cycle - m.cycle;
+    if (age < 1) return '';
+    switch(m.kind){
+      case 'burnt':   return ` Not like the ${m.thing}.`;
+      case 'missing': return ` I won't let you forget the ${m.thing} again.`;
+      case 'over':    return ` We were over on the ${m.thing} week, remember.`;
+      default:        return '';
+    }
+  },
+
+  update(dt){
+    if (!this.cur && this.queue.length){
+      this.cur = this.queue.shift();
+      this.reveal = 0; this.hold = 0;
+      ui.subs.classList.add('on');
+      speak(this.cur.text);
+    }
+    if (!this.cur) return;
+
+    const full = this.cur.text;
+    if (this.reveal < full.length){
+      this.reveal = Math.min(full.length, this.reveal + dt * 42);
+      ui.subsTxt.textContent = full.slice(0, Math.floor(this.reveal));
+    } else {
+      this.hold += dt;
+      if (this.hold > this.cur.hold){
+        this.cur = null;
+        if (!this.queue.length) ui.subs.classList.remove('on');
+      }
+    }
+  },
+};
+
+/* ---- placeholder voice ------------------------------------------------ */
+let voice = null;
+function speak(text){
+  if (Chef.muted || !window.speechSynthesis) return;
+  try {
+    if (!voice){
+      const vs = speechSynthesis.getVoices() || [];
+      voice = vs.find(v=> /en[-_]GB/i.test(v.lang)) || vs.find(v=> /^en/i.test(v.lang)) || null;
+    }
+    const u = new SpeechSynthesisUtterance(text);
+    u.rate = 0.97; u.pitch = 0.9; u.volume = 0.85;
+    if (voice) u.voice = voice;
+    speechSynthesis.cancel();
+    speechSynthesis.speak(u);
+  } catch(e){}
+}
+function toggleMute(){
+  Chef.muted = !Chef.muted;
+  if (Chef.muted && window.speechSynthesis) try{ speechSynthesis.cancel(); }catch(e){}
+  ui.mute.textContent = 'M · voice ' + (Chef.muted ? 'off' : 'on');
+}
+
+/* --------------------------------------------------------- 14. THE PROMPT
+   "Yes, Chef" is always option one. The other options decay on a schedule:
+   available, then greyed with a reason, then greyed with nothing, then gone
+   entirely. Then the confirm answers itself. Then it stops asking.
+   ---------------------------------------------------------------------- */
+const OPTIONS = {
+  brief: [
+    { t:'Yes, Chef', yes:true },
+    { t:'Where are we on cost?',        until:5, why:'no time' },
+    { t:"I'll write the list myself",   until:2, why:'no time' },
+  ],
+  kitchen: [
+    { t:'Yes, Chef', yes:true },
+    { t:'Give me a minute',             until:4, why:'service is on' },
+    { t:'I want to change the method',  until:3, why:'no time' },
+  ],
+  served: [
+    { t:'Yes, Chef', yes:true },
+    { t:'I thought it was closer',      until:5, why:'' },
+  ],
+};
+
+/** The decay rule, in one place. */
+function decayOptions(list){
+  const c = Run.cycle;
+  const out = [];
+  for (const o of list){
+    if (o.yes){ out.push({ t:o.t, yes:true, on:true }); continue; }
+    if (c >= 7) continue;                       // Act 3: nothing else is offered
+    if (c <= o.until){ out.push({ t:o.t, on:true }); continue; }
+    // greyed — with a reason at first, then without one
+    const why = (c <= o.until + 2) ? o.why : '';
+    out.push({ t:o.t, on:false, why });
+  }
+  return out;
+}
+
+const Ask = { open:false, opts:[], auto:0, autoAt:0, onDone:null };
+
+function askChef(key, onDone){
+  // By the last service only the briefing still appears, and it answers
+  // itself. Everything else has stopped asking.
+  if (Run.cycle >= 8 && key !== 'brief'){ if (onDone) onDone(); return; }
+
+  // Never let a stale prompt's callback survive a new one.
+  if (Ask.open){ Ask.onDone = null; closeAsk(); }
+
+  Ask.opts = decayOptions(OPTIONS[key] || OPTIONS.brief);
+  Ask.open = true;
+  Ask.onDone = onDone || null;
+  // Once you are this far in, the confirm answers itself.
+  Ask.autoAt = (Run.cycle >= 8) ? 2.4 : 0;
+  Ask.auto = 0;
+  renderAsk();
+  ui.ask.classList.add('on');
+}
+
+function renderAsk(){
+  ui.ask.innerHTML = Ask.opts.map((o,i)=>{
+    const cls = 'opt' + (o.yes?' yes':'') + (o.on?'':' off');
+    const why = (!o.on && o.why) ? `<span class="why">${o.why}</span>` : '';
+    const fill = (o.yes && Ask.autoAt) ? '<span class="fill" id="askFill"></span>' : '';
+    return `<div class="${cls}">${fill}<span class="n">${i+1}</span>` +
+           `<span>${o.t}</span>${why}</div>`;
+  }).join('');
+}
+
+function answerAsk(i){
+  if (!Ask.open) return;
+  const o = Ask.opts[i];
+  if (!o || !o.on) return;          // greyed options do nothing, silently
+  closeAsk();
+}
+
+function closeAsk(){
+  Ask.open = false;
+  ui.ask.classList.remove('on');
+  const cb = Ask.onDone; Ask.onDone = null;
+  if (cb) cb();
+}
+
+function updateAsk(dt){
+  if (!Ask.open || !Ask.autoAt) return;
+  Ask.auto += dt;
+  const fill = document.getElementById('askFill');
+  if (fill) fill.style.width = (100 * clamp(Ask.auto/Ask.autoAt,0,1)) + '%';
+  if (Ask.auto >= Ask.autoAt) closeAsk();
+}
+
+/* ------------------------------------------------------------- 15. BEATS
+   What CHEF says, and when. No line here explains what is happening.
+   ---------------------------------------------------------------------- */
+function beatBrief(){
+  const o = Run.order;
+  const c = Run.cycle;
+  const lines = {
+    1: `Table four. ${o.dish} I've costed it at ${cad(o.budget)} — that's generous, I rounded up on purpose. Take it steady, it's early.`,
+    2: `Another one. ${o.dish} ${cad(o.budget)}. You were quick on the pass last night, I noticed.`,
+    3: `${o.dish} I've written the list out for you — it's only a suggestion, change what you like.`,
+    4: `${o.dish} The delivery's already in. You mentioned the early starts, so I ordered ahead.`,
+    5: `${o.dish} Everything's in and the onions are done. Your wrist.`,
+    6: `${o.dish} It's all set out. Just the heat and the timing tonight.`,
+    7: `${o.dish} I've got the second pan going. You concentrate on yours.`,
+    8: `${o.dish} It's handled. You don't need to be in here for this part.`,
+  };
+  Chef.say(lines[clamp(c,1,8)] + (c>3 ? Chef.callback() : ''), 3.6);
+}
+
+function beatShopped(){
+  const over = Run.spent > Run.order.budget * 0.92;
+  if (Auto.chefHas('shop')) return;
+  Chef.say(over
+    ? `${cad(Run.spent)}. Tight, but it's on the plate, not in the bin.`
+    : `${cad(Run.spent)} of ${cad(Run.order.budget)}. Good. I'd have paid more for the protein, but you were right.`,
+    2.8);
+}
+
+function beatServed(s){
+  const c = Run.cycle;
+  if (s.total >= 85)      Chef.say(`That's the one. Clean pass, nothing sent back.`, 2.6);
+  else if (s.total >= 60) Chef.say(`It went. I'd have pulled the protein thirty seconds earlier, but it went.`, 3.0);
+  else if (s.total >= 35) Chef.say(`They ate it. Don't think about it now, think about it tomorrow.`, 3.0);
+  else                    Chef.say(`Sit down a minute. It happens to everyone, and it happened tonight.`, 3.2);
+
+  if (c >= 5) Chef.say(`You're getting quicker. I've less and less to do.`, 2.8);
+}
+
+/* --------------------------------------------------- 16. CHEF'S OWN HANDS
+   The automated verbs, implemented. These run without being asked, because
+   that is the point.
+   ---------------------------------------------------------------------- */
+
+/** Cycles 4+: the shopping is already done when the service starts. */
+function chefDoesShopping(){
+  Run.spent = Run.order.required.reduce((s,id)=> s + ING[id].price, 0);
+  Run.order.required.forEach((id,i)=>{
+    const g = makeItem(id);
+    g.userData.item.paid = true;
+    g.position.set(-5.4 + i*0.62, CH + 0.05, -4.35);
+    g.rotation.set(0, rand(0,6.28), 0);
+    // Cycles 5+: the mise is done too. You walk in and it is waiting.
+    if (Auto.chefHas('prep') && ING[id].prep === 'chop'){
+      const it = g.userData.item;
+      it.state = 'prepped'; it.chop = CFG.chopsNeeded;
+      it.whole.visible = false; it.diced.visible = true;
+    }
+  });
+}
+
+/** Cycle 7+: a burner the player did not light, cooking something. */
+function chefRunsSecondPan(){
+  const pans = items.filter(g=> g.userData.item.kind==='pan');
+  const pan = pans[1];
+  if (!pan || !pan.userData.pan.burner) return;
+  const g = makeItem(Run.order.protein);
+  g.userData.item.paid = true;
+  const it = g.userData.item;
+  it.state = 'prepped'; it.chop = CFG.chopsNeeded;
+  if (it.def.prep === 'chop'){ it.whole.visible = false; it.diced.visible = true; }
+  placeInSlot(g, pan.userData.pan.slotRef);
+  const b = pan.userData.pan.burner;
+  b.heat = 2; b.mesh.material.emissive.setRGB(0.57,0.11,0);
+  b.light.intensity = 0.83;
+}
+
+/** Cycle 6+: your plate gets corrected once you step away from it. */
+const Plating = { away:0, fixed:false };
+function updateChefPlating(dt){
+  if (!Auto.chefHas('plate') || Run.phase !== 'cook' || Plating.fixed) return;
+  const slot = thePlate.userData.item.slot0;
+  if (!slot.occupants.length) return;
+
+  const d = player.pos.distanceTo(new THREE.Vector3(-2.6, 0, ROOM.d/2-0.25));
+  Plating.away = (d > 3.0) ? Plating.away + dt : 0;
+  if (Plating.away < 2.5) return;
+
+  Plating.fixed = true;
+  const have = slot.occupants.map(g=> g.userData.item.id);
+  // quietly remove what shouldn't be there
+  slot.occupants.slice().forEach(g=>{
+    if (!Run.order.required.includes(g.userData.item.id)) destroyItem(g);
+  });
+  // and quietly add what should
+  Run.order.required.forEach(id=>{
+    if (have.includes(id) || !slot.free()) return;
+    const g = makeItem(id);
+    g.userData.item.paid = true;
+    g.userData.item.state = 'done';
+    placeInSlot(g, slot);
+  });
+  Chef.say(pick([
+    `I squared the plate up. It was nearly there.`,
+    `I've tidied the plate. You were busy.`,
+    `Don't worry about the plate, I've done it.`,
+  ]), 2.8);
+}
+
+/* ------------------------------------------------------------- 17. AUDIO
+   Everything synthesised — oscillators and noise buffers, no files.
+
+   The room gets quieter every service. Not by design decisions the player
+   can see: layers just stop being there. By the end it is the extraction
+   fan and nothing else, and the silence is the loudest thing in the game.
+   ---------------------------------------------------------------------- */
+const Sfx = { ctx:null, master:null, layers:{}, noise:null, ready:false, clatterAt:0 };
+
+function initAudio(){
+  if (Sfx.ready) return;
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const ctx = new AC();
+    Sfx.ctx = ctx;
+
+    const master = ctx.createGain();
+    master.gain.value = 0.5;
+    master.connect(ctx.destination);
+    Sfx.master = master;
+
+    // one reusable second of pink-ish noise
+    const buf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    let last = 0;
+    for (let i=0;i<d.length;i++){
+      const w = Math.random()*2-1;
+      last = (last + 0.02*w) / 1.02;
+      d[i] = last * 3.2;
+    }
+    Sfx.noise = buf;
+
+    // --- layer 1: extraction fan. The one that never leaves. ----------
+    Sfx.layers.fan = noiseLayer(buf, 'lowpass', 340, 0.055);
+    // --- layer 2: room air / distant dining room ----------------------
+    Sfx.layers.room = noiseLayer(buf, 'bandpass', 900, 0.030);
+    // --- layer 3: fridge compressor -----------------------------------
+    const osc = ctx.createOscillator(); osc.type = 'triangle'; osc.frequency.value = 51;
+    const og = ctx.createGain(); og.gain.value = 0.020;
+    osc.connect(og); og.connect(master); osc.start();
+    Sfx.layers.fridge = { gain:og, base:0.020 };
+
+    Sfx.ready = true;
+    applyDrift();
+  } catch(e){ /* no audio, no problem */ }
+}
+
+function noiseLayer(buf, type, freq, gain){
+  const ctx = Sfx.ctx;
+  const src = ctx.createBufferSource();
+  src.buffer = buf; src.loop = true;
+  const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = 0.8;
+  const g = ctx.createGain(); g.gain.value = gain;
+  src.connect(f); f.connect(g); g.connect(Sfx.master);
+  src.start();
+  return { gain:g, base:gain, filter:f };
+}
+
+/** A short shaped noise hit — chopping, clatter, the pass bell's body. */
+function blip(dur, type, freq, vol, sweepTo){
+  if (!Sfx.ready || Chef.muted) return;
+  const ctx = Sfx.ctx, t = ctx.currentTime;
+  const src = ctx.createBufferSource(); src.buffer = Sfx.noise;
+  src.playbackRate.value = rand(0.85,1.2);
+  const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = 1.1;
+  if (sweepTo) f.frequency.exponentialRampToValueAtTime(sweepTo, t+dur);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+  src.connect(f); f.connect(g); g.connect(Sfx.master);
+  src.start(t); src.stop(t+dur+0.02);
+}
+
+function ping(freq, dur, vol){
+  if (!Sfx.ready || Chef.muted) return;
+  const ctx = Sfx.ctx, t = ctx.currentTime;
+  const o = ctx.createOscillator(); o.type='sine'; o.frequency.value=freq;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+  o.connect(g); g.connect(Sfx.master);
+  o.start(t); o.stop(t+dur+0.02);
+}
+
+const sfxChop  = ()=> blip(0.11, 'lowpass', 2600, 0.34, 700);
+const sfxPlace = ()=> blip(0.07, 'bandpass', 1500, 0.16);
+const sfxBell  = ()=> { ping(1180, 0.7, 0.16); ping(1770, 0.5, 0.08); };
+
+/** Sizzle rides on how much is actually cooking, and clatter thins out. */
+function updateAudio(dt){
+  if (!Sfx.ready) return;
+  Sfx.master.gain.value = Chef.muted ? 0 : 0.5;
+
+  let sizzle = 0;
+  for (const g of items){
+    const it = g.userData.item;
+    if (it.kind !== 'ingredient') continue;
+    const h = heatOn(g);
+    if (h > 0 && it.state !== 'burnt') sizzle += h * 0.008;
+  }
+  if (Sfx.layers.room){
+    const drift = DRIFT[clamp(Run.cycle,1,8)];
+    Sfx.layers.room.gain.gain.value = Sfx.layers.room.base * drift.room + sizzle;
+  }
+
+  // stray clatter from a kitchen that still has other people in it
+  const drift = DRIFT[clamp(Run.cycle,1,8)];
+  if (drift.clatter > 0 && performance.now() > Sfx.clatterAt){
+    Sfx.clatterAt = performance.now() + rand(2600, 9000) / drift.clatter;
+    blip(rand(0.05,0.16), 'bandpass', rand(700,3200), 0.05 * drift.clatter);
+  }
+}
+
+/* -------------------------------------------------------------- 18. DRIFT
+   Two kinds. The room gets colder and emptier every service, and one object
+   moves that the player did not move. Neither is ever remarked upon.
+   ---------------------------------------------------------------------- */
+const DRIFT = [
+  null,
+  { light:1.00, warm:1.00, room:1.00, clatter:1.00 },
+  { light:0.97, warm:0.97, room:0.92, clatter:0.90 },
+  { light:0.94, warm:0.92, room:0.82, clatter:0.74 },
+  { light:0.90, warm:0.86, room:0.70, clatter:0.56 },
+  { light:0.86, warm:0.78, room:0.56, clatter:0.38 },
+  { light:0.82, warm:0.70, room:0.40, clatter:0.22 },
+  { light:0.78, warm:0.62, room:0.24, clatter:0.09 },
+  { light:0.74, warm:0.54, room:0.10, clatter:0.00 },
+];
+
+const kitchenLights = [];
+let hemiLight = null;
+
+/** One object changes per service. Never mentioned, never explained. */
+const props = {};
+function buildProps(){
+  const HD = ROOM.d/2, HW = ROOM.w/2;
+  // a knife, living on the board
+  props.knife = box(0.26, CH+0.10, 1.42, 0.22, 0.012, 0.035, MAT.steel, {solid:false, cast:true});
+  // coat on a hook by the door
+  props.hookA = cyl(-HW+0.22, 1.72, 2.1, 0.02, 0.09, MAT.steelDk);
+  props.hookB = cyl(-HW+0.22, 1.72, 4.0, 0.02, 0.09, MAT.steelDk);
+  props.coat  = box(-HW+0.30, 1.06, 2.1, 0.07, 0.62, 0.30, new THREE.MeshLambertMaterial({color:0x2f3f4d}),
+                    {solid:false, cast:true});
+  // a second apron that is not yours
+  props.apron = box(-HW+0.30, 1.10, 4.0, 0.06, 0.55, 0.26, new THREE.MeshLambertMaterial({color:0xd8d4c8}),
+                    {solid:false, cast:true});
+  props.apron.visible = false;
+  // a stool nobody brought in
+  props.stool = new THREE.Group();
+  const seat = new THREE.Mesh(GEO.cyl, MAT.wood); seat.scale.set(0.34,0.05,0.34); seat.position.y=0.62;
+  props.stool.add(seat);
+  for (let i=0;i<3;i++){
+    const l = new THREE.Mesh(GEO.cyl, MAT.steelDk);
+    l.scale.set(0.03,0.62,0.03);
+    l.position.set(Math.cos(i*2.1)*0.12, 0.31, Math.sin(i*2.1)*0.12);
+    props.stool.add(l);
+  }
+  props.stool.position.set(-1.1, 0, 3.9);
+  props.stool.visible = false;
+  scene.add(props.stool);
+}
+
+function applyDrift(){
+  const d = DRIFT[clamp(Run.cycle,1,8)];
+
+  if (hemiLight) hemiLight.intensity = 0.52 * d.light;
+  kitchenLights.forEach(l=>{
+    l.intensity = 0.55 * d.light;
+    l.color.setRGB(1, 0.945*d.warm + (1-d.warm)*0.99, 0.847*d.warm + (1-d.warm)*1.0);
+  });
+  if (scene) scene.fog.color.setRGB(0.043*d.warm, 0.039*d.warm, 0.035);
+
+  // --- the object that moved --------------------------------------
+  // Declarative rather than incremental, so loading a saved run at cycle 6
+  // puts the room in exactly the state cycle 6 should be in.
+  if (!props.knife) return;
+  const c = Run.cycle;
+  props.knife.visible   = c < 5;              // the knife has been put away
+  props.coat.position.z = c >= 3 ? 4.0 : 2.1; // your coat is on the other hook
+  props.apron.visible   = c >= 4;             // there is a second apron
+  props.stool.visible   = c >= 6;             // someone left a stool at the pass
+  props.stool.position.set(c >= 7 ? -2.9 : -1.1, 0, c >= 7 ? 4.1 : 3.9);
+}
+
+/* ------------------------------------------------------------- 19. THE GUIDE
+   One line telling you the next thing to do, and a marker floating over the
+   object it refers to. Both are derived from world state every frame rather
+   than from a script, so they stay correct however you go off-piste.
+   ---------------------------------------------------------------------- */
+const Guide = { on:true, marker:null };
+
+function buildMarker(){
+  const m = new THREE.Mesh(
+    new THREE.ConeGeometry(0.075, 0.16, 4),
+    new THREE.MeshBasicMaterial({ color:0xd9c27a, transparent:true,
+                                  opacity:0.92, depthTest:false }));
+  m.rotation.x = Math.PI;      // point down at the thing
+  m.renderOrder = 999;         // and stay visible through the counters
+  m.visible = false;
+  Guide.marker = m;
+  scene.add(m);
+}
+
+const platedIds = ()=> thePlate.userData.item.slot0.occupants.map(g=> g.userData.item.id);
+const tillIds   = ()=> tillSlot.occupants.map(g=> g.userData.item.id);
+
+function stallStockOf(id){
+  for (const st of stalls) for (const g of st.stock){
+    const it = g.userData.item;
+    if (it.id === id && !it.paid && !it.slot) return g;
+  }
+  return null;
+}
+/**
+ * From cycle 7 CHEF cooks a second copy of the protein, so there can be two
+ * of the same ingredient in the room. Pick by what we want it for: something
+ * still worth cooking, or something already cooked and worth plating.
+ */
+function kitchenItem(id, want){
+  const all = items.filter(g=>{
+    const it = g.userData.item;
+    return it.kind === 'ingredient' && it.id === id && it.paid &&
+           it.slot !== thePlate.userData.item.slot0;
+  });
+  if (!all.length) return null;
+  if (want === 'cook')
+    return all.find(g=> g.userData.item.state !== 'done' &&
+                        g.userData.item.state !== 'burnt') || null;
+  if (want === 'plate')
+    return all.find(g=> g.userData.item.state === 'done') || all[0];
+  return all[0];
+}
+function panHolding(g){
+  return (g.parent && g.parent.userData && g.parent.userData.pan) ? g.parent : null;
+}
+function anyFreePan(){
+  return items.find(g=> g.userData.item.kind === 'pan' && g.userData.pan.slotRef.free()) || null;
+}
+function anyBusyPan(){
+  return items.find(g=> g.userData.item.kind === 'pan' && g.userData.pan.slotRef.occupant) || null;
+}
+
+function currentObjective(){
+  if (!Run.order) return null;
+  if (Ask.open)      return { text:'Chef is waiting &mdash; press <em>1</em>', target:null };
+  if (Run.phase === 'done') return { text:'Click anywhere to start the next service', target:null };
+  if (Run.cycle >= 8) return { text:'There is nothing to do.', target:null };
+
+  /* ---- the market ------------------------------------------------- */
+  if (Run.phase === 'shop'){
+    if (hand.carried && hand.carried.userData.item.paid === false)
+      return { text:'Carry it to the till and press <em>E</em> to set it down', target:tillMesh };
+
+    const on = tillIds();
+    const need = Run.order.required.filter(id=> !on.includes(id));
+    if (need.length){
+      const g = stallStockOf(need[0]);
+      return { text:`Fetch the ${ING[need[0]].name.toLowerCase()} &mdash; press <em>E</em> to pick it up`,
+               target:g };
+    }
+    return { text:'That\'s the list. Look at the till and press <em>LMB</em> to pay',
+             target:tillMesh };
+  }
+
+  /* ---- the kitchen ------------------------------------------------- */
+  if (Run.phase === 'cook'){
+    const o = Run.order;
+
+    // the protein, then the starch, each taken all the way to 'done'
+    for (const id of [o.protein, o.starch]){
+      const g = kitchenItem(id, 'cook');
+      if (!g) continue;
+      const it = g.userData.item;
+      const nm = it.def.name.toLowerCase();
+
+      if (it.state === 'raw' && it.def.prep === 'chop'){
+        if (stationBoard.occupant === g)
+          return { text:`Chop the ${nm} &mdash; <em>LMB</em> ${CFG.chopsNeeded} times`, target:g };
+        if (hand.carried === g)
+          return { text:`Put the ${nm} on the board &mdash; <em>E</em>`, target:stationBoard.mesh };
+        return { text:`Pick up the ${nm} &mdash; <em>E</em>`, target:g };
+      }
+      const pan = panHolding(g);
+      if (!pan){
+        if (hand.carried === g){
+          const free = anyFreePan();
+          if (!free) return { text:'Every pan is full &mdash; take something out of one first',
+                              target:anyBusyPan() };
+          return { text:`Put the ${nm} in a pan &mdash; <em>E</em>`, target:free };
+        }
+        return { text:`Pick up the ${nm} &mdash; <em>E</em>`, target:g };
+      }
+      const b = pan.userData.pan.burner;
+      if (!b) return { text:'Set the pan on a burner &mdash; <em>E</em>', target:burners[0].mesh };
+      if (b.heat === 0)
+        return { text:`Turn the heat up &mdash; <em>LMB</em> on the pan`, target:pan };
+      // Nothing to press here. Watching the pan is the verb.
+      return { text:`The ${nm} is ${it.state}. Watch it &mdash; it burns if you leave it`,
+               target:pan };
+    }
+
+    // then get it all onto the plate at the pass
+    const plated = platedIds();
+    const missing = o.required.filter(id=> !plated.includes(id));
+    if (missing.length){
+      const id = missing[0];
+      if (hand.carried && hand.carried.userData.item.id === id)
+        return { text:'Set it on the plate &mdash; <em>E</em>', target:thePlate };
+      const g = kitchenItem(id, 'plate');
+      if (g) return { text:`Plate the ${ING[id].name.toLowerCase()} &mdash; <em>E</em> to pick it up`, target:g };
+      return { text:`You have no ${ING[id].name.toLowerCase()}. Send it short, or don't.`, target:null };
+    }
+
+    // Only offer the garnish if there is genuinely somewhere to put it.
+    const herb = kitchenItem('herb');
+    if (herb && thePlate.userData.item.slot0.free()){
+      if (hand.carried === herb)
+        return { text:'Lay it on the plate &mdash; <em>E</em>', target:thePlate };
+      return { text:'A sprig of chervil, if you like &mdash; <em>E</em>', target:herb };
+    }
+    return { text:'Send it &mdash; look at the plate and press <em>LMB</em>', target:thePlate };
+  }
+  return null;
+}
+
+function updateGuide(){
+  const o = Guide.on ? currentObjective() : null;
+  if (!o || !o.text){
+    ui.obj.classList.remove('on');
+    Guide.marker.visible = false;
+    return;
+  }
+  if (ui.objText.innerHTML !== o.text) ui.objText.innerHTML = o.text;
+  ui.obj.classList.add('on');
+
+  if (o.target && o.target.getWorldPosition){
+    const p = o.target.getWorldPosition(new THREE.Vector3());
+    Guide.marker.position.set(p.x,
+      p.y + 0.34 + Math.sin(performance.now()/380)*0.045, p.z);
+    Guide.marker.visible = true;
+  } else {
+    Guide.marker.visible = false;
+  }
+}
+
+function toggleGuide(){
+  Guide.on = !Guide.on;
+  ui.ctrls.style.display = Guide.on ? '' : 'none';
+  if (!Guide.on){ ui.obj.classList.remove('on'); Guide.marker.visible = false; }
+}
+
+/* ---------------------------------------------------------------- 20. PLAYER */
+const player = {
+  pos: new THREE.Vector3(0, 0, 3.6),
+  vel: new THREE.Vector3(),
+  yaw: 0,
+  pitch: 0,
+  bobT: 0,
+  locked: false,
+  fallback: false,
+};
+
+const keys = Object.create(null);
+const drag = { active:false, moved:0, btn:0 };
+
+function initInput(){
+  const dom = renderer.domElement;
+
+  addEventListener('keydown', e=>{
+    keys[e.code] = true;
+    if (e.code === 'F3'){ ui.debug.classList.toggle('on'); e.preventDefault(); }
+    if (e.code === 'KeyM'){ toggleMute(); }
+    if (e.code === 'KeyH'){ toggleGuide(); }
+    if (Ask.open && /^Digit[1-9]$/.test(e.code)){ answerAsk(+e.code.slice(5)-1); return; }
+    if (e.code === 'KeyE' && player.locked) doSecondary();
+    if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
+  });
+  addEventListener('keyup', e=>{ keys[e.code] = false; });
+  addEventListener('blur',  ()=>{ for(const k in keys) keys[k]=false; });
+
+  /* Two input paths. With pointer lock the mouse is captured and every
+     movement turns the head. Without it (sandboxed frames refuse pointer
+     lock outright) we drag to look, and a press that didn't move counts
+     as a click. */
+  addEventListener('mousedown', e=>{
+    if (!player.locked) return;
+    if (player.fallback){
+      drag.active = true; drag.moved = 0; drag.btn = e.button;
+      document.body.style.cursor = 'grabbing';
+      e.preventDefault();
+      return;
+    }
+    if (e.button === 0) doPrimary();
+    if (e.button === 2) doSecondary();
+  });
+
+  addEventListener('mouseup', e=>{
+    if (!drag.active) return;
+    drag.active = false;
+    document.body.style.cursor = '';
+    if (drag.moved < 6){                 // a press, not a drag
+      if (drag.btn === 0) doPrimary();
+      else if (drag.btn === 2) doSecondary();
+    }
+  });
+  addEventListener('mouseleave', ()=>{
+    drag.active = false; document.body.style.cursor = '';
+  });
+  addEventListener('contextmenu', e=> e.preventDefault());
+
+  ui.veil.addEventListener('click', ()=>{
+    initAudio();          // must be created inside a user gesture
+    let p = null;
+    try { p = dom.requestPointerLock && dom.requestPointerLock(); } catch(e){}
+    if (p && p.catch) p.catch(useFallbackLook);
+    setTimeout(()=>{ if (!player.locked) useFallbackLook(); }, 350);
+  });
+
+  function useFallbackLook(){
+    if (player.locked) return;
+    player.fallback = true;
+    player.locked = true;
+    ui.veil.classList.add('hidden');
+    initAudio();
+    // This browser context won't give us the mouse, so say so plainly
+    // rather than leaving the player waggling a cursor that does nothing.
+    ui.ctrls.innerHTML =
+      '<b>DRAG</b> the mouse to look &nbsp;·&nbsp; <b>CLICK</b> to use &nbsp;·&nbsp; ' +
+      '<b>ARROWS</b> also look<br>' +
+      '<b>WASD</b> move &nbsp; <b>E</b> take / put down &nbsp; <b>1 2 3</b> answer Chef &nbsp; ' +
+      '<b>H</b> hide hints &nbsp; <b>M</b> mute';
+    notice('This page can\'t capture the mouse &mdash; <b>drag to look around</b>.<br>' +
+           'Open the file directly in a browser for proper mouse-look.');
+  }
+
+  document.addEventListener('pointerlockchange', ()=>{
+    const on = (document.pointerLockElement === dom);
+    if (on){ player.fallback = false; }
+    else if (player.fallback) return;
+    player.locked = on;
+    ui.veil.classList.toggle('hidden', player.locked);
+    if (!player.locked) for(const k in keys) keys[k]=false;
+  });
+  document.addEventListener('pointerlockerror', useFallbackLook);
+
+  document.addEventListener('mousemove', e=>{
+    if (!player.locked) return;
+    const dx = e.movementX || 0, dy = e.movementY || 0;
+
+    if (player.fallback){
+      if (!drag.active) return;
+      drag.moved += Math.abs(dx) + Math.abs(dy);
+      player.yaw   -= dx * CFG.lookSens * CFG.dragBoost;
+      player.pitch  = clamp(player.pitch - dy * CFG.lookSens * CFG.dragBoost,
+                            -CFG.pitchLimit, CFG.pitchLimit);
+      return;
+    }
+    player.yaw   -= dx * CFG.lookSens;
+    player.pitch -= dy * CFG.lookSens;
+    player.pitch  = clamp(player.pitch, -CFG.pitchLimit, CFG.pitchLimit);
+  });
+}
+
+function updatePlayer(dt){
+  if (player.fallback){
+    const lr = (keys.ArrowLeft?1:0) - (keys.ArrowRight?1:0);
+    const ud = (keys.ArrowUp?1:0)   - (keys.ArrowDown?1:0);
+    player.yaw   += lr * 1.9 * dt;
+    player.pitch  = clamp(player.pitch + ud*1.4*dt, -CFG.pitchLimit, CFG.pitchLimit);
+  }
+
+  const f = (keys.KeyW?1:0) - (keys.KeyS?1:0);
+  const r = (keys.KeyD?1:0) - (keys.KeyA?1:0);
+  const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
+
+  let wx = 0, wz = 0;
+  if (f || r){
+    wx = (-sin*f) + ( cos*r);
+    wz = (-cos*f) + (-sin*r);
+    const len = Math.hypot(wx,wz);
+    wx/=len; wz/=len;
+  }
+
+  const speed = (keys.ShiftLeft||keys.ShiftRight) ? CFG.slowSpeed : CFG.walkSpeed;
+  const v = player.vel;
+
+  if (wx||wz){
+    v.x += (wx*speed - v.x) * clamp(CFG.accel*dt, 0, 1);
+    v.z += (wz*speed - v.z) * clamp(CFG.accel*dt, 0, 1);
+  } else {
+    const k = clamp(CFG.friction*dt, 0, 1);
+    v.x -= v.x*k; v.z -= v.z*k;
+    if (Math.abs(v.x)<0.001) v.x=0;
+    if (Math.abs(v.z)<0.001) v.z=0;
+  }
+
+  const R = CFG.playerRadius, p = player.pos;
+  const feet = 0.0, head = CFG.eyeHeight + 0.12;
+
+  p.x += v.x*dt;
+  for (const c of colliders){
+    if (c.maxY <= feet+0.02 || c.minY >= head) continue;
+    if (p.x+R > c.minX && p.x-R < c.maxX && p.z+R > c.minZ && p.z-R < c.maxZ){
+      if (v.x > 0) p.x = c.minX - R; else if (v.x < 0) p.x = c.maxX + R;
+      v.x = 0;
+    }
+  }
+  p.z += v.z*dt;
+  for (const c of colliders){
+    if (c.maxY <= feet+0.02 || c.minY >= head) continue;
+    if (p.x+R > c.minX && p.x-R < c.maxX && p.z+R > c.minZ && p.z-R < c.maxZ){
+      if (v.z > 0) p.z = c.minZ - R; else if (v.z < 0) p.z = c.maxZ + R;
+      v.z = 0;
+    }
+  }
+
+  const sp = Math.hypot(v.x, v.z);
+  player.bobT += dt * CFG.bobRate * (sp / CFG.walkSpeed);
+  const bob  = Math.sin(player.bobT) * CFG.bobAmp * clamp(sp/CFG.walkSpeed,0,1);
+  const sway = Math.cos(player.bobT*0.5) * CFG.bobAmp * 0.6 * clamp(sp/CFG.walkSpeed,0,1);
+
+  camera.position.set(p.x + sway*cos, CFG.eyeHeight + bob, p.z - sway*sin);
+  camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
+}
+
+/* ------------------------------------------------------------------- 9. HUD */
+const ui = {};
+function initUI(){
+  ui.veil    = document.getElementById('veil');
+  ui.cross   = document.getElementById('crosshair');
+  ui.prompt  = document.getElementById('prompt');
+  ui.subs    = document.getElementById('subs');
+  ui.subsTxt = document.getElementById('subsText');
+  ui.debug   = document.getElementById('debug');
+  ui.cycle   = document.getElementById('cycleLabel');
+  ui.state   = document.getElementById('stateLabel');
+  ui.hands   = document.getElementById('hands');
+  ui.handsName = document.getElementById('handsName');
+  ui.ticket  = document.getElementById('ticket');
+  ui.tkNo    = document.getElementById('tkNo');
+  ui.tkDish  = document.getElementById('tkDish');
+  ui.tkCon   = document.getElementById('tkCon');
+  ui.tkList  = document.getElementById('tkList');
+  ui.money   = document.getElementById('money');
+  ui.mnLabel = document.getElementById('mnLabel');
+  ui.mnVal   = document.getElementById('mnVal');
+  ui.card    = document.getElementById('card');
+  ui.cdTitle = document.getElementById('cdTitle');
+  ui.cdScore = document.getElementById('cdScore');
+  ui.cdAcc   = document.getElementById('cdAcc');
+  ui.cdTim   = document.getElementById('cdTim');
+  ui.cdPre   = document.getElementById('cdPre');
+  ui.cdSpent = document.getElementById('cdSpent');
+  ui.cdNote  = document.getElementById('cdNote');
+
+  ui.ask     = document.getElementById('ask');
+  ui.mute    = document.getElementById('mute');
+  ui.notice  = document.getElementById('notice');
+  ui.obj     = document.getElementById('obj');
+  ui.objText = document.getElementById('objText');
+  ui.ctrls   = document.getElementById('ctrls');
+
+  ui.card.addEventListener('click', ()=>{ if (Run.phase === 'done') nextCycle(); });
+}
+
+/** Which of the ticket's ingredients are accounted for right now. */
+function ticketHaves(){
+  if (Run.phase === 'shop') return tillSlot.occupants.map(g=> g.userData.item.id);
+  return thePlate.userData.item.slot0.occupants.map(g=> g.userData.item.id);
+}
+
+function refreshTicket(){
+  const o = Run.order;
+  if (!o) return;
+  ui.tkNo.textContent = '#' + String(o.no).padStart(3,'0');
+  ui.tkDish.textContent = o.dish;
+  ui.tkCon.textContent = o.note;
+  const have = ticketHaves();
+  ui.tkList.innerHTML = o.required.map(id=>{
+    const got = have.includes(id);
+    return `<li class="${got?'have':'want'}"><span>${ING[id].name}</span>` +
+           `<span>${cad(ING[id].price)}</span></li>`;
+  }).join('');
+}
+
+function refreshMoney(){
+  const o = Run.order;
+  if (!o) return;
+  if (Run.phase === 'shop'){
+    const t = tillTotal();
+    ui.mnLabel.textContent = 'Budget · ' + cad(o.budget);
+    ui.mnVal.textContent = cad(t);
+    ui.money.classList.toggle('over', t > o.budget + 0.001);
+  } else {
+    ui.mnLabel.textContent = 'Spent';
+    ui.mnVal.textContent = cad(Run.spent);
+    ui.money.classList.remove('over');
+  }
+}
+
+/** A plain system message. Deliberately not CHEF — CHEF stays in character. */
+function notice(html, secs){
+  ui.notice.innerHTML = html;
+  ui.notice.classList.add('on');
+  clearTimeout(notice._t);
+  notice._t = setTimeout(()=> ui.notice.classList.remove('on'), (secs||7)*1000);
+}
+
+let lastPrompt = null;
+function setPrompt(text){
+  if (text === lastPrompt) return;
+  lastPrompt = text;
+  if (text){ ui.prompt.innerHTML = text; ui.prompt.classList.add('on'); }
+  else { ui.prompt.classList.remove('on'); ui.prompt.innerHTML = ''; }
+  ui.cross.classList.toggle('hot', !!text);
+}
+
+/* ------------------------------------------------------------------ 10. LOOP */
+let fpsAcc = 0, fpsFrames = 0, fpsShown = 0;
+
+function tick(){
+  requestAnimationFrame(tick);
+  const dt = Math.min(clock.getDelta(), 0.05);
+
+  if (player.locked){
+    updatePlayer(dt);
+    updateInteract();
+  }
+  updateItems(dt);
+  updateFX(dt);
+  Chef.update(dt);
+  updateAsk(dt);
+  updateChefPlating(dt);
+  updateCycle8(dt);
+  updateAudio(dt);
+  updateGuide();
+
+  renderer.render(scene, camera);
+
+  fpsAcc += dt; fpsFrames++;
+  if (fpsAcc >= 0.5){ fpsShown = Math.round(fpsFrames/fpsAcc); fpsAcc = 0; fpsFrames = 0; }
+  if (ui.debug.classList.contains('on')) drawDebug();
+}
+
+function drawDebug(){
+  const info = renderer.info.render;
+  let s = `${fpsShown} fps   ${info.calls} calls   ${info.triangles} tris\n`;
+  s += `x ${player.pos.x.toFixed(1)}  z ${player.pos.z.toFixed(1)}\n`;
+  s += `cycle ${Run.cycle}  ${Run.phase}\n`;
+  s += `chef: ${Auto.row().chef.join(' ') || '—'}\n`;
+  s += `dep ${Chef.dep.toFixed(2)}  garnish ${Auto.garnishes()}\n`;
+  s += `burners ${burners.map(b=>b.heat).join('')}\n`;
+  for (const g of items){
+    const it = g.userData.item;
+    if (it.kind !== 'ingredient') continue;
+    if (it.state === 'raw' && !it.cook) continue;
+    s += `${it.def.name.slice(0,12).padEnd(13)}${it.state.padEnd(8)}${it.cook.toFixed(1)}\n`;
+  }
+  ui.debug.textContent = s;
+}
+
+/* -------------------------------------------------------------------- BOOT */
+function resize(){
+  const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+}
+
+function init(){
+  initUI();
+
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0b0a09);
+  scene.fog = new THREE.Fog(0x0b0a09, 12, 34);
+
+  camera = new THREE.PerspectiveCamera(
+    CFG.fov, Math.max(1,innerWidth)/Math.max(1,innerHeight), CFG.near, CFG.far);
+  camera.rotation.order = 'YXZ';
+  scene.add(camera);            // carried items are parented to it
+
+  renderer = new THREE.WebGLRenderer({ antialias:true, powerPreference:'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  if (CFG.shadows){
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  }
+  document.getElementById('app').appendChild(renderer.domElement);
+
+  buildTextures();
+  buildMaterials();
+  buildRoom();
+  buildKitchen();
+  buildLights();
+  buildFX();
+  buildStations();
+  buildMarket();
+
+  // Three pans, not two: from cycle 7 CHEF takes one of them for its own
+  // second dish, and two pans would leave the player unable to cook both
+  // the protein and the starch.
+  [0,1,2].forEach(i=>{
+    const p = makePan(RANGE.x-0.62 + i*0.62, CH+0.05, RANGE.z-0.22);
+    placeInSlot(p, burners[i].mesh.userData.slot);
+    p.userData.pan.burner = burners[i];
+  });
+
+  buildProps();
+  buildMarker();
+  loadRun();
+  startCycle();
+
+  clock = new THREE.Clock();
+  initInput();
+
+  // A zero-height viewport (minimised, hidden container, some embeds) makes
+  // aspect non-finite, which poisons projectionMatrixInverse and every
+  // raycast after it — permanently, even once the window comes back.
+  addEventListener('resize', resize);
+  resize();
+
+  tick();
+}
+
+if (typeof THREE === 'undefined'){
+  document.getElementById('veil').innerHTML =
+    '<h1 style="font-size:20px;letter-spacing:.1em">Three.js failed to load</h1>' +
+    '<p>This build needs a network connection the first time (CDN).</p>';
+} else {
+  init();
+}
+</script>
+</body>
+</html>
