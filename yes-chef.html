@@ -759,6 +759,10 @@ function sfx(kind){
     case 'stepM':   burst(rand(150,210), 0.9, 0.10, 0.15, 'lowpass');
                     burst(rand(700,1100), 1.4, 0.045, 0.05); break;
     case 'stepQ':   burst(rand(190,260), 1.0, 0.055, 0.055, 'lowpass'); break;
+    case 'dooropen':burst(320, 1.6, 0.26, 0.11, 'lowpass'); tone(140,0.20,0.05,'sine'); break;
+    case 'doorshut':burst(180, 1.1, 0.13, 0.20, 'lowpass'); tone(95,0.10,0.09,'sine'); break;
+    case 'tapon':   burst(2100, 0.6, 0.30, 0.05); break;
+    case 'tapoff':  burst(1500, 0.9, 0.12, 0.05); break;
     case 'chefstep':burst(rand(160,220), 1.0, 0.09, 0.09, 'lowpass'); break;
   }
 }
@@ -776,7 +780,8 @@ function sfx2(kind){
 function updateAudio(dt){
   if (!AUD.ready) return;
   const g = AUD.sizzleGain.gain;
-  g.value = lerp(g.value, AUD.muted ? 0 : AUD.sizzleTarget, clamp(dt*3.0, 0, 1));
+  const want = (AUD.sizzleTarget || 0) + (AUD.tapTarget || 0);
+  g.value = lerp(g.value, AUD.muted ? 0 : want, clamp(dt*3.0, 0, 1));
 }
 
 /* ----------------------------------------------------------------- 4. WORLD */
@@ -902,24 +907,26 @@ function addCollider(mesh, w, h, d, tag){
 
 function buildShell(R, floorMat, wallMat){
   const HW = R.w/2, HD = R.d/2, T = 0.3;
+  const shell = [];
 
   const floor = new THREE.Mesh(GEO.plane, floorMat);
   floor.scale.set(R.w, R.d, 1);
   floor.rotation.x = -Math.PI/2;
   floor.position.x = BUILD_OX;
   floor.receiveShadow = CFG.shadows;
-  scene.add(floor);
+  scene.add(floor); shell.push(floor);
 
   const ceil = new THREE.Mesh(GEO.plane, MAT.ceiling);
   ceil.scale.set(R.w, R.d, 1);
   ceil.rotation.x = Math.PI/2;
   ceil.position.set(BUILD_OX, R.h, 0);
-  scene.add(ceil);
+  scene.add(ceil); shell.push(ceil);
 
-  box(0,        0, -HD-T/2, R.w+T*2, R.h, T, wallMat, {tag:'wall'});
-  box(0,        0,  HD+T/2, R.w+T*2, R.h, T, wallMat, {tag:'wall'});
-  box(-HW-T/2,  0, 0,       T, R.h, R.d,     wallMat, {tag:'wall'});
-  box( HW+T/2,  0, 0,       T, R.h, R.d,     wallMat, {tag:'wall'});
+  shell.push(box(0,        0, -HD-T/2, R.w+T*2, R.h, T, wallMat, {tag:'wall'}));
+  shell.push(box(0,        0,  HD+T/2, R.w+T*2, R.h, T, wallMat, {tag:'wall'}));
+  shell.push(box(-HW-T/2,  0, 0,       T, R.h, R.d,     wallMat, {tag:'wall'}));
+  shell.push(box( HW+T/2,  0, 0,       T, R.h, R.d,     wallMat, {tag:'wall'}));
+  if (BUILD_ROOM === 'kitchen') PROPS.shell = shell;
 }
 
 /* Anything DRIFT needs to reach later gets parked here as it's built. */
@@ -4710,6 +4717,298 @@ function syncAnchors(){
   if (typeof editRefreshPanel === 'function') editRefreshPanel();
 }
 
+
+
+/* --------------------------------------------------------- 12j. THE COCINA
+   A real commercial kitchen, loaded as glTF from alongside this file. It only
+   works when the page is served over http(s) — opened straight off disk the
+   fetch is blocked, and the game quietly keeps the kitchen it already has.
+
+   I parse the GLB by hand rather than pull in three.js's GLTFLoader: it isn't
+   on the CDN this file uses, and since the exporter is mine I know exactly
+   which corner of the format needs supporting.                             */
+const COCINA_META = {"interactive":[{"name":"door_0","kind":"door","hinge":[2.468,0.057,-1.47],"width":1.245,"axis":"x","open":1.6},{"name":"door_1","kind":"door","hinge":[-4.691,0.051,0.523],"width":0.948,"axis":"z","open":-1.6},{"name":"fridge_door","kind":"door","hinge":[2.606,0.447,1.623],"width":0.664,"axis":"x","open":-2.0},{"name":"oven_0","kind":"ovendoor","hinge":[-4.207,0.982,-1.61],"open":-1.4},{"name":"oven_1","kind":"ovendoor","hinge":[-1.509,0.22,-1.488],"open":-1.4},{"name":"tap_0","kind":"tap","spout":[-2.55,0.849,2.234]},{"name":"tap_1","kind":"tap","spout":[0.683,0.849,2.234]},{"name":"lights","kind":"lights","count":34},{"name":"hood_0","kind":"hood"},{"name":"crate_0","kind":"pickup","size":[0.354,0.234,0.667]},{"name":"crate_1","kind":"pickup","size":[0.693,0.234,0.407]},{"name":"crate_2","kind":"pickup","size":[0.633,0.234,0.748]},{"name":"crate_3","kind":"pickup","size":[0.666,0.153,0.353]},{"name":"crate_4","kind":"pickup","size":[0.666,0.154,0.353]},{"name":"crate_5","kind":"pickup","size":[0.666,0.154,0.353]},{"name":"crate_6","kind":"pickup","size":[0.354,0.154,0.666]},{"name":"crate_7","kind":"pickup","size":[0.354,0.153,0.666]},{"name":"crate_8","kind":"pickup","size":[0.406,0.154,0.69]},{"name":"crate_9","kind":"pickup","size":[0.667,0.154,0.353]},{"name":"crate_10","kind":"pickup","size":[0.667,0.154,0.353]},{"name":"tray_11","kind":"pickup","size":[0.497,0.055,0.325]},{"name":"tray_12","kind":"pickup","size":[0.497,0.056,0.325]},{"name":"tray_13","kind":"pickup","size":[0.497,0.055,0.325]},{"name":"tray_14","kind":"pickup","size":[0.497,0.055,0.325]},{"name":"tray_15","kind":"pickup","size":[0.497,0.055,0.325]},{"name":"tray_16","kind":"pickup","size":[0.497,0.055,0.325]},{"name":"tray_17","kind":"pickup","size":[0.497,0.055,0.325]},{"name":"tray_18","kind":"pickup","size":[0.497,0.055,0.325]},{"name":"tray_19","kind":"pickup","size":[0.497,0.055,0.325]},{"name":"tray_20","kind":"pickup","size":[0.497,0.056,0.325]},{"name":"tray_21","kind":"pickup","size":[0.587,0.056,0.544]},{"name":"tray_22","kind":"pickup","size":[0.325,0.055,0.497]},{"name":"tray_23","kind":"pickup","size":[0.325,0.056,0.497]},{"name":"tray_24","kind":"pickup","size":[0.325,0.055,0.497]},{"name":"tray_25","kind":"pickup","size":[0.497,0.055,0.325]},{"name":"tray_26","kind":"pickup","size":[0.497,0.056,0.325]},{"name":"tray_27","kind":"pickup","size":[0.497,0.055,0.325]},{"name":"tray_28","kind":"pickup","size":[0.497,0.055,0.325]},{"name":"tray_29","kind":"pickup","size":[0.497,0.055,0.325]},{"name":"tray_30","kind":"pickup","size":[0.497,0.056,0.325]},{"name":"tray_31","kind":"pickup","size":[0.365,0.056,0.522]},{"name":"tray_32","kind":"pickup","size":[0.325,0.056,0.497]},{"name":"tray_33","kind":"pickup","size":[0.325,0.055,0.497]},{"name":"tray_34","kind":"pickup","size":[0.325,0.055,0.497]},{"name":"tray_35","kind":"pickup","size":[0.325,0.055,0.497]},{"name":"tray_36","kind":"pickup","size":[0.325,0.056,0.497]}],"colliders":[[-4.684,2.045,0.0,1.303,-2.228,2.072],[-4.565,-2.345,0.0,0.846,1.554,2.286],[0.12,2.565,0.0,0.846,1.554,2.286],[0.116,2.567,0.0,0.949,1.551,2.291],[-4.569,-2.343,0.0,0.949,1.551,2.291],[-4.571,2.185,0.0,0.949,-2.288,2.291],[0.45,0.804,0.0,0.509,-0.304,0.363],[-0.003,0.69,0.0,0.813,-0.173,0.234],[1.244,1.877,0.0,0.509,-0.345,0.403],[-4.184,-3.518,0.0,2.1,-2.216,-1.863],[-4.184,-3.518,0.0,2.1,-2.216,-1.863],[-3.459,-2.793,0.0,1.782,-2.216,-1.863],[0.917,1.271,0.0,0.426,-0.304,0.362],[0.917,1.271,0.0,0.73,-0.304,0.362],[0.983,1.389,0.0,0.728,-2.217,-1.527],[1.467,2.134,0.0,0.426,-2.148,-1.795],[1.467,2.134,0.0,0.728,-2.148,-1.795],[-3.111,1.341,0.0,0.845,1.642,2.135],[-0.988,-0.104,0.0,0.782,-2.209,-1.481],[-2.516,2.017,0.0,0.852,-0.38,0.39],[-4.565,-3.782,0.0,0.949,-1.518,0.358],[-4.22,-2.715,0.0,1.993,1.971,2.323],[-4.22,-2.715,0.0,1.637,-2.3,-1.949],[-4.22,-2.715,0.0,1.993,-2.3,-1.949],[-4.22,-2.715,0.0,1.637,1.971,2.323],[2.606,3.27,0.0,2.034,1.603,2.282],[2.626,3.251,0.0,0.962,1.735,2.271],[2.626,3.251,0.0,1.169,1.735,2.271],[2.626,3.251,0.0,1.377,1.735,2.271],[2.626,3.251,0.0,1.585,1.735,2.271],[-4.483,-3.932,0.0,1.365,-2.182,-1.61],[-1.918,-1.1,0.0,0.836,-2.212,-1.488],[0.163,0.788,0.0,0.874,-2.248,-1.464],[-2.665,-2.066,0.0,1.992,-2.245,-1.548]],"anchors":{"burners":[[0.337,0.867,-2.069],[0.618,0.867,-2.069],[0.337,0.867,-1.757],[0.618,0.867,-1.757]],"board":[-2.0,0.86,0.0],"plate":[1.7,0.86,0.0],"spawn":[[-1.4,0.87,0.0],[-1.03,0.87,0.0],[-0.66,0.87,0.0],[-0.29,0.87,0.0],[0.08,0.87,0.0],[0.45,0.87,0.0],[0.82,0.87,0.0],[1.19,0.87,0.0]]},"counters":[[-4.571,2.185,0.949,-2.288,2.291],[-2.516,2.017,0.852,-0.38,0.39]],"room":[9.48,3.47,4.65]};
+const COCINA = { root:null, part:{}, on:false, lightsOn:true, hoodOn:false, doors:[] };
+
+const GL_TYPE = {5120:Int8Array,5121:Uint8Array,5122:Int16Array,
+                 5123:Uint16Array,5125:Uint32Array,5126:Float32Array};
+const GL_NUM  = {SCALAR:1,VEC2:2,VEC3:3,VEC4:4};
+
+function parseGLB(buf){
+  const dv = new DataView(buf);
+  if (dv.getUint32(0,true) !== 0x46546C67) throw new Error('not a glb');
+  const total = dv.getUint32(8,true);
+  let off = 12, json = null, binOff = 0;
+  while (off < total){
+    const clen = dv.getUint32(off,true), ctype = dv.getUint32(off+4,true);
+    if (ctype === 0x4E4F534A)
+      json = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, off+8, clen)));
+    else if (ctype === 0x004E4942) binOff = off + 8;
+    off += 8 + clen;
+  }
+  if (!json) throw new Error('no json chunk');
+  return { json, binOff };
+}
+
+function glbAccessor(G, buf, binOff, i){
+  const a = G.json.accessors[i], bv = G.json.bufferViews[a.bufferView];
+  const TA = GL_TYPE[a.componentType], n = GL_NUM[a.type];
+  return new TA(buf, binOff + (bv.byteOffset||0) + (a.byteOffset||0), a.count * n);
+}
+
+function glbTexture(G, buf, binOff, texIndex, srgb){
+  const img = G.json.images[G.json.textures[texIndex].source];
+  const bv = G.json.bufferViews[img.bufferView];
+  const blob = new Blob([new Uint8Array(buf, binOff + (bv.byteOffset||0), bv.byteLength)],
+                        { type: img.mimeType || 'image/jpeg' });
+  const url = URL.createObjectURL(blob);
+  const t = new THREE.TextureLoader().load(url, ()=> URL.revokeObjectURL(url));
+  t.flipY = false;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 4;
+  if (srgb) t.encoding = THREE.sRGBEncoding;
+  return t;
+}
+
+function loadCocina(){
+  if (typeof fetch !== 'function') return;
+  fetch('cocina.glb')
+    .then(r=>{ if (!r.ok) throw new Error('http ' + r.status); return r.arrayBuffer(); })
+    .then(buildCocina)
+    .catch(err=>{
+      // file:// or missing asset — stay on the built-in kitchen, say nothing
+      if (ui && ui.debug) COCINA.error = String(err.message || err);
+    });
+}
+
+function buildCocina(buf){
+  const G = parseGLB(buf);
+  const binOff = G.binOff;
+  const mats = G.json.materials.map(m=>{
+    const p = m.pbrMetallicRoughness || {};
+    const o = { shininess: 22, specular: 0x1a1a1a };
+    if (p.baseColorTexture) o.map = glbTexture(G, buf, binOff, p.baseColorTexture.index, true);
+    if (m.normalTexture){
+      o.normalMap = glbTexture(G, buf, binOff, m.normalTexture.index, false);
+      o.normalScale = new THREE.Vector2(0.8, 0.8);
+    }
+    if (m.alphaMode === 'BLEND'){
+      o.transparent = true;
+      o.opacity = (p.baseColorFactor && p.baseColorFactor[3]) || 0.5;
+      o.depthWrite = false;
+    }
+    if (m.doubleSided) o.side = THREE.DoubleSide;
+    return new THREE.MeshPhongMaterial(o);
+  });
+
+  const root = COCINA.root = new THREE.Group();
+  G.json.nodes.forEach(n=>{
+    const mesh = G.json.meshes[n.mesh];
+    const prim = mesh.primitives[0];
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(glbAccessor(G,buf,binOff,prim.attributes.POSITION),3));
+    g.setAttribute('normal',   new THREE.BufferAttribute(glbAccessor(G,buf,binOff,prim.attributes.NORMAL),3));
+    g.setAttribute('uv',       new THREE.BufferAttribute(glbAccessor(G,buf,binOff,prim.attributes.TEXCOORD_0),2));
+    g.setIndex(new THREE.BufferAttribute(glbAccessor(G,buf,binOff,prim.indices),1));
+    const m = new THREE.Mesh(g, mats[prim.material]);
+    m.name = n.name;
+    m.castShadow = CFG.shadows && !/^(piso|pared|techo|light_)/.test(n.name);
+    m.receiveShadow = true;
+    root.add(m);
+    COCINA.part[n.name] = m;
+  });
+  scene.add(root);
+  COCINA.on = true;
+  swapToCocina();
+}
+
+/** Retire the old room and hand the game over to the new one. */
+function swapToCocina(){
+  // 1. hide everything that used to be the kitchen
+  if (PROPS.shell) PROPS.shell.forEach(o=> o.visible = false);
+  Object.keys(PROPS).forEach(k=>{
+    const o = PROPS[k];
+    if (o && o.isObject3D && k !== 'plate' && k !== 'board' && k !== 'bell' && k !== 'tray') o.visible = false;
+  });
+  KITSTATE.placed.forEach(m=> m.visible = false);
+  LIGHTS.strips.forEach(s=>{ s.panel.visible = false; });
+
+  // 2. the old solids go with it
+  colliders.forEach(c=>{ if (c.room === 'kitchen') c.disabled = true; });
+
+  // 3. new solids: the room's own furniture, plus four walls and a ceiling
+  const R = COCINA_META.room;
+  COCINA_META.colliders.forEach(b=>{
+    colliders.push({ minX:b[0],maxX:b[1],minY:b[2],maxY:b[3],minZ:b[4],maxZ:b[5],
+                     tag:'cocina', room:'kitchen' });
+  });
+  const hx = R[0]/2, hz = R[2]/2, T = 0.4;
+  [[0,-hz-T/2,R[0]+T*2,T],[0,hz+T/2,R[0]+T*2,T]].forEach(([x,z,w,d])=>
+    colliders.push({minX:x-w/2,maxX:x+w/2,minY:0,maxY:R[1],minZ:z-d/2,maxZ:z+d/2,tag:'cocina',room:'kitchen'}));
+  [[-hx-T/2,0,T,R[2]+T*2],[hx+T/2,0,T,R[2]+T*2]].forEach(([x,z,w,d])=>
+    colliders.push({minX:x-w/2,maxX:x+w/2,minY:0,maxY:R[1],minZ:z-d/2,maxZ:z+d/2,tag:'cocina',room:'kitchen'}));
+
+  // 4. move the cooking onto the new stove
+  const A = COCINA_META.anchors;
+  if (A.burners){
+    burners.forEach((b,i)=>{
+      const p = A.burners[i % A.burners.length];
+      b.obj.position.set(p[0], p[1], p[2]);
+      b.obj.visible = i < A.burners.length;
+      if (b.knob) b.knob.position.set(p[0], p[1]-0.28, p[2]+0.34);
+    });
+  }
+  if (PROPS.board) PROPS.board.position.set(A.board[0], A.board[1], A.board[2]);
+  if (PROPS.plate) PROPS.plate.position.set(A.plate[0], A.plate[1], A.plate[2]);
+  if (PROPS.bell)  PROPS.bell.position.set(A.plate[0]+0.55, A.plate[1], A.plate[2]);
+  if (PROPS.tray)  PROPS.tray.position.set(A.board[0]+0.6, A.board[1], A.board[2]);
+  [PROPS.board,PROPS.plate,PROPS.bell].forEach(o=>{ if(o) o.visible = true; });
+  AT.spawn.length = 0;
+  A.spawn.forEach(p=> AT.spawn.push(new THREE.Vector3(p[0],p[1],p[2])));
+
+  // 5. the chef works in a smaller room now
+  const ST = [[3.3,1.5],[3.3,1.5],[2.6,1.4],[2.0,1.3],[1.2,1.2],[-0.2,1.1],[-1.3,-0.9],[-1.6,-1.1]];
+  CHEF_STATIONS.forEach((v,i)=> v.set(ST[i][0], 0, ST[i][1]));
+  chefTakeStation(GAME.cycle, true);
+
+  wireCocina();
+  syncAnchors();
+  player.pos.set(2.6, 0, 1.6);
+  if (typeof setFlash === 'function') setFlash('');
+}
+
+/* ---- everything you can open, switch on, or pick up ---------------------- */
+function wireCocina(){
+  const P = COCINA.part;
+
+  COCINA_META.interactive.forEach(spec=>{
+    const m = P[spec.name];
+
+    if (spec.kind === 'door' || spec.kind === 'ovendoor'){
+      if (!m) return;
+      // re-hang the mesh on a pivot at its hinge, so it swings instead of sliding
+      const pivot = new THREE.Group();
+      pivot.position.set(spec.hinge[0], spec.hinge[1], spec.hinge[2]);
+      COCINA.root.add(pivot);
+      COCINA.root.remove(m);
+      m.position.sub(pivot.position);
+      pivot.add(m);
+      const d = { pivot, m, spec, open:0, target:0,
+                  ax: spec.kind === 'ovendoor' ? 'x' : 'y',
+                  amt: spec.open != null ? spec.open : 1.5 };
+      COCINA.doors.push(d);
+      registerIX(m, {
+        room:'kitchen', tag:'door3d', door:d,
+        label:()=> (d.target ? '<kbd>E</kbd> Close' : '<kbd>E</kbd> Open') +
+                   (spec.kind === 'ovendoor' ? ' the oven' : ' the door'),
+        use: ()=>{
+          d.target = d.target ? 0 : 1;
+          sfx(d.target ? 'dooropen' : 'doorshut');
+          onEvent(d.target ? ('opened the ' + spec.name.replace('_',' '))
+                           : ('closed the ' + spec.name.replace('_',' ')));
+        },
+      });
+    }
+
+    else if (spec.kind === 'tap'){
+      if (!m) return;
+      registerIX(m, {
+        room:'kitchen', tag:'tap', on:false, spec,
+        label(){ return '<kbd>E</kbd> ' + (this.on ? 'Turn the tap off' : 'Turn the tap on'); },
+        use(){
+          this.on = !this.on;
+          sfx(this.on ? 'tapon' : 'tapoff');
+          COCINA.water = COCINA.water || {};
+          COCINA.water[spec.name] = this.on;
+          AUD.tapTarget = Object.values(COCINA.water).some(Boolean) ? 0.05 : 0;
+          onEvent(this.on ? 'left a tap running' : 'turned the tap off');
+        },
+      });
+    }
+
+    else if (spec.kind === 'lights'){
+      // one switch for all of them; the meshes are unlit quads
+      const sw = new THREE.Mesh(new THREE.BoxGeometry(0.09,0.13,0.02),
+                  new THREE.MeshPhongMaterial({color:0xd8d4c8}));
+      sw.position.set(COCINA_META.room[0]/2 - 0.12, 1.32, 1.5);
+      COCINA.root.add(sw);
+      registerIX(sw, {
+        room:'kitchen', tag:'lightswitch',
+        label:()=> '<kbd>E</kbd> ' + (COCINA.lightsOn ? 'Lights off' : 'Lights on'),
+        use: ()=>{
+          COCINA.lightsOn = !COCINA.lightsOn;
+          setCocinaLights(COCINA.lightsOn);
+          sfx('knob');
+          onEvent(COCINA.lightsOn ? 'put the lights back on' : 'turned the kitchen lights off');
+        },
+      });
+    }
+
+    else if (spec.kind === 'hood'){
+      if (!m) return;
+      registerIX(m, {
+        room:'kitchen', tag:'hood',
+        label:()=> '<kbd>E</kbd> Extraction ' + (COCINA.hoodOn ? 'off' : 'on'),
+        use: ()=>{
+          COCINA.hoodOn = !COCINA.hoodOn;
+          if (AUD.layers.extraction)
+            AUD.layers.extraction.gain.gain.value =
+              AUD.layers.extraction.base * (COCINA.hoodOn ? 2.4 : 1);
+          sfx('knob');
+          onEvent(COCINA.hoodOn ? 'switched the extraction on' : 'switched the extraction off');
+        },
+      });
+    }
+
+    else if (spec.kind === 'pickup'){
+      if (!m) return;
+      const holder = { obj:m, isProp:true, name:spec.name, where:'world', home:m.position.clone() };
+      registerIX(m, {
+        room:'kitchen', tag:'prop3d', holder,
+        enabled: ()=> holder.where !== 'hand',
+        label:()=> '<kbd>E</kbd> Pick up the ' + spec.name.replace(/_\d+$/,''),
+        use: ()=> pickUpProp(holder),
+      });
+    }
+  });
+
+  setCocinaLights(true);
+  COCINA.lightMeshes = Object.keys(P).filter(k=> k.indexOf('light_') === 0).map(k=> P[k]);
+}
+
+function setCocinaLights(on){
+  const P = COCINA.part;
+  Object.keys(P).forEach(k=>{
+    if (k.indexOf('light_') !== 0) return;
+    P[k].material.emissive = P[k].material.emissive || new THREE.Color();
+    P[k].material.emissive.setHex(on ? 0xfff2da : 0x000000);
+    P[k].material.emissiveIntensity = on ? 1 : 0;
+  });
+  LIGHTS.strips.forEach(s=>{ s.light.intensity = on ? s.base : 0; });
+  if (LIGHTS.hemi) LIGHTS.hemi.intensity = on ? 0.5 : 0.06;
+  if (LIGHTS.key)  LIGHTS.key.intensity  = on ? 0.8 : 0.05;
+}
+
+/** Scenery you can carry. Shares the physics the ingredients use. */
+function pickUpProp(h){
+  if (player.hold){ setFlash('Hands full.'); return; }
+  removeBody(h);
+  h.where = 'hand';
+  player.hold = h;
+  sfx('pickup');
+  onEvent('picked up the ' + h.name.replace(/_\d+$/,''));
+}
+
+function updateCocina(dt){
+  if (!COCINA.on) return;
+  for (const d of COCINA.doors){
+    const want = d.target * d.amt;
+    const cur = d.pivot.rotation[d.ax];
+    if (Math.abs(cur - want) < 0.0015) continue;
+    d.pivot.rotation[d.ax] = lerp(cur, want, clamp(dt*4.2, 0, 1));
+  }
+}
+
 /* ---------------------------------------------------------------- 13. LOOP */
 function wireStations(){
   registerIX(PROPS.board, {
@@ -4748,6 +5047,7 @@ function tick(){
     updatePhysics(dt);
   }
   updateFX(dt);
+  updateCocina(dt);
   updateChef(dt);
 
   panelTick -= dt;
@@ -4777,6 +5077,7 @@ function tick(){
       `${GAME.phase} &middot; cycle ${GAME.cycle} &middot; ${GAME.room}<br>` +
       `verbs ${AUTO.verbsLeft()}/4 &middot; items ${items.length} &middot; bodies ${bodies.length} &middot; fx ${FX.live}<br>` +
       `chef ${LLM.on ? 'live ('+LLM.model+')' : 'scripted'}<br>` +
+      `room ${COCINA.on ? 'cocina' : 'built-in'}${COCINA.error ? ' ('+COCINA.error+')' : ''}<br>` +
       `x ${player.pos.x.toFixed(2)} z ${player.pos.z.toFixed(2)}`;
   }
 }
@@ -4815,6 +5116,7 @@ function init(){
     PALETTE.push({ k:'kit:'+k, label:'Kitchen kit — ' + k.replace(/_/g,' ') }));
   dressKitchen();
   buildFX();
+  loadCocina();
   loadLLMSettings();
   nameWorld();
   // your saved layout wins; otherwise the one baked into this build
