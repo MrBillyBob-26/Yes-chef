@@ -281,7 +281,8 @@
   <p>A kitchen, an assistant, and eight services</p>
   <div class="go">Click to enter the kitchen</div>
   <div class="keys">
-    <span>WASD move</span><span>E interact</span><span>Q drop</span><span>F throw</span><span>1-3 reply</span><br>
+    <span>WASD move</span><span>SHIFT sprint</span><span>C crouch</span><span>E interact</span><span>Q drop</span><span>F throw</span><br>
+    <span>1-3 reply</span>
     <span>M mute</span><span>V read aloud</span><span>\ chef voice</span><span>` layout mode</span><span>H debug</span>
   </div>
 </div>
@@ -313,7 +314,12 @@
 const CFG = {
   eyeHeight:      1.66,
   walkSpeed:      3.05,
+  sprintSpeed:    5.20,
+  crouchSpeed:    1.30,
   slowSpeed:      1.45,
+  crouchHeight:   0.98,     // eye height when crouched
+  crouchRate:     9.0,      // how fast you drop and rise
+  sprintFov:      6.0,      // degrees of extra FOV at a full run
   accel:          14.0,
   friction:       11.0,
   playerRadius:   0.34,
@@ -752,6 +758,7 @@ function sfx(kind){
                     burst(rand(1500,2400), 2.2, 0.028, 0.055); break;
     case 'stepM':   burst(rand(150,210), 0.9, 0.10, 0.15, 'lowpass');
                     burst(rand(700,1100), 1.4, 0.045, 0.05); break;
+    case 'stepQ':   burst(rand(190,260), 1.0, 0.055, 0.055, 'lowpass'); break;
     case 'chefstep':burst(rand(160,220), 1.0, 0.09, 0.09, 'lowpass'); break;
   }
 }
@@ -2142,7 +2149,7 @@ const player = {
   vel: new THREE.Vector3(),
   yaw: 0, pitch: 0, bobT: 0,
   locked: false, fallback: false,
-  hold: null, eye: CFG.eyeHeight,
+  hold: null, eye: CFG.eyeHeight, crouch: 0, sprinting: false,
 };
 const keys = Object.create(null);
 const pressed = Object.create(null);   // edge-triggered, cleared each frame
@@ -2233,7 +2240,11 @@ function updatePlayer(dt){
     wx/=len; wz/=len;
   }
 
-  const speed = (keys.ShiftLeft||keys.ShiftRight) ? CFG.slowSpeed : CFG.walkSpeed;
+  // crouched beats sprinting; you can't sprint from a squat
+  const wantsSprint = (keys.ShiftLeft || keys.ShiftRight) && player.crouch < 0.35;
+  player.sprinting = wantsSprint && (f !== 0 || r !== 0);
+  const speed = player.crouch > 0.35 ? CFG.crouchSpeed
+              : (player.sprinting ? CFG.sprintSpeed : CFG.walkSpeed);
   const v = player.vel;
 
   if (wx||wz){
@@ -2254,13 +2265,30 @@ function updatePlayer(dt){
     // layout mode: fly, and pass through everything
     p.x += v.x*dt; p.z += v.z*dt;
     const up = (keys.Space?1:0) - (keys.KeyZ||keys.ControlLeft||keys.ControlRight?1:0);
+    player.crouch = 0;
     player.eye = clamp(player.eye + up*3.0*dt, 0.2, 6.0);
     camera.position.set(p.x, player.eye, p.z);
     camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
     camera.updateMatrixWorld();
     return;
   }
-  player.eye = lerp(player.eye, CFG.eyeHeight, clamp(dt*4,0,1));
+  // --- crouch -----------------------------------------------------------
+  const holdingCrouch = !!(keys.KeyC || keys.ControlLeft || keys.ControlRight);
+  let canStand = true;
+  if (!holdingCrouch && player.crouch > 0.02){
+    const R2 = CFG.playerRadius;
+    for (const c of colliders){
+      if (c.disabled || c.room !== GAME.room) continue;
+      if (p.x+R2 > c.minX && p.x-R2 < c.maxX && p.z+R2 > c.minZ && p.z-R2 < c.maxZ &&
+          c.maxY > CFG.crouchHeight + 0.25 && c.minY < CFG.eyeHeight + 0.14){
+        canStand = false; break;       // something overhead — stay down
+      }
+    }
+  }
+  const crouchTarget = (holdingCrouch || !canStand) ? 1 : 0;
+  player.crouch = lerp(player.crouch, crouchTarget, clamp(dt*CFG.crouchRate, 0, 1));
+  if (player.crouch < 0.002) player.crouch = 0;
+  player.eye = lerp(CFG.eyeHeight, CFG.crouchHeight, player.crouch);
 
   p.x += v.x*dt;
   for (const c of colliders){
@@ -2285,11 +2313,19 @@ function updatePlayer(dt){
   const bobWas = Math.sin(player.bobT);
   player.bobT += dt * CFG.bobRate * (sp / CFG.walkSpeed);
   // a footstep every time the bob crosses the bottom of its arc
-  if (sp > 0.55 && bobWas <= 0 && Math.sin(player.bobT) > 0){
-    sfx(GAME.room === 'market' ? 'stepM' : 'step');
+  if (sp > 0.45 && bobWas <= 0 && Math.sin(player.bobT) > 0){
+    sfx(player.crouch > 0.35 ? 'stepQ' : (GAME.room === 'market' ? 'stepM' : 'step'));
   }
-  const bob = Math.sin(player.bobT) * CFG.bobAmp * clamp(sp/CFG.walkSpeed,0,1);
-  const sway = Math.cos(player.bobT*0.5) * CFG.bobAmp * 0.6 * clamp(sp/CFG.walkSpeed,0,1);
+  const amp = CFG.bobAmp * (player.sprinting ? 1.7 : (player.crouch > 0.35 ? 0.55 : 1));
+  const bob = Math.sin(player.bobT) * amp * clamp(sp/CFG.walkSpeed,0,1);
+  const sway = Math.cos(player.bobT*0.5) * amp * 0.6 * clamp(sp/CFG.walkSpeed,0,1);
+
+  // the run opens the lens a little; it does most of the work of feeling fast
+  const wantFov = CFG.fov + (player.sprinting ? CFG.sprintFov * clamp(sp/CFG.sprintSpeed,0,1) : 0);
+  if (Math.abs(camera.fov - wantFov) > 0.02){
+    camera.fov = lerp(camera.fov, wantFov, clamp(dt*6,0,1));
+    camera.updateProjectionMatrix();
+  }
 
   camera.position.set(p.x + sway*cos, player.eye + bob, p.z - sway*sin);
   camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
@@ -4532,7 +4568,8 @@ function placeKit(name, x, z, rotY, opts){
     const w = (Math.abs(Math.cos(rotY||0))*s[0] + Math.abs(Math.sin(rotY||0))*s[2]) * sc;
     const d = (Math.abs(Math.sin(rotY||0))*s[0] + Math.abs(Math.cos(rotY||0))*s[2]) * sc;
     colliders.push({ minX:x-w/2, maxX:x+w/2, minY:0, maxY:Math.min(s[1]*sc, 0.95),
-                     minZ:z-d/2, maxZ:z+d/2, tag:'kit', room:'kitchen', src:m });
+                     minZ:z-d/2, maxZ:z+d/2, tag:'kit', room:'kitchen', src:m,
+                     clampY: Math.min(s[1]*sc, 0.95) });
   }
   return m;
 }
@@ -4578,6 +4615,7 @@ const DEFAULT_LAYOUT = {"version":1,"note":"Yes, Chef default layout, authored i
    Explicit wins: name an empty `anchor_board`, `anchor_plate`, `anchor_garnish`,
    `anchor_burner_0`..`_5` or `anchor_spawn_0`..`_7` and it overrides.        */
 const _wp = new THREE.Vector3();
+const _cbox = new THREE.Box3();
 function worldPos(o){ o.updateMatrixWorld(true); return o.getWorldPosition(_wp.clone()); }
 function reallyVisible(o){
   let n=o; while(n){ if(n.visible===false) return false; n=n.parent; } return true;
@@ -4655,8 +4693,19 @@ function syncAnchors(){
     });
   }
 
-  // --- a hidden object shouldn't still be solid -------------------------
-  colliders.forEach(c=>{ if (c.src) c.disabled = !reallyVisible(c.src); });
+  // --- solids follow their mesh ----------------------------------------
+  // Moving something in layout mode moves the mesh. Without this the collider
+  // stays behind, and you get invisible walls where a cabinet used to be.
+  colliders.forEach(c=>{
+    if (!c.src) return;
+    c.disabled = !reallyVisible(c.src);
+    _cbox.setFromObject(c.src);
+    if (!isFinite(_cbox.min.x)) return;
+    c.minX=_cbox.min.x; c.maxX=_cbox.max.x;
+    c.minZ=_cbox.min.z; c.maxZ=_cbox.max.z;
+    c.minY=Math.max(0,_cbox.min.y);
+    c.maxY=c.clampY ? Math.min(_cbox.max.y, c.clampY) : _cbox.max.y;
+  });
 
   if (typeof editRefreshPanel === 'function') editRefreshPanel();
 }
